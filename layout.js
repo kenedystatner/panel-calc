@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION='0.8.4 · Nov 27 2026';
+const APP_VERSION='0.8.5 · Nov 27 2026';
 /* ============================================================
    Panel layout: per-window-size profiles, panel swapping, init
    ============================================================ */
