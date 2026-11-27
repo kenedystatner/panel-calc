@@ -1,0 +1,96 @@
+"use strict";
+const APP_VERSION='0.6 · Nov 27 2026';
+/* ============================================================
+   Panel layout: per-window-size profiles, panel swapping, init
+   ============================================================ */
+const app=$('#app');
+const PANELS=['calc','graph','tools'],PNAME={calc:'Calculator',graph:'Graph',tools:'Tools'};
+let profKey='split-row';
+const panelEl=n=>document.querySelector(`.panel[data-p=${n}]`);
+function defaultProf(key){return{order:['calc','graph','tools'],hidden:key.startsWith('split')?{tools:true}:{},pad:'sci',flip:false,hist:!key.startsWith('compact'),view:'calc'};}
+function getProf(){const p=Object.assign(defaultProf(profKey),store.get('prof_'+profKey,{}));p.hidden=Object.assign({},p.hidden);return p;}
+function profSet(patch){store.set('prof_'+profKey,Object.assign(getProf(),patch));applyProf();}
+const maxPanels=()=>app.dataset.layout==='split'&&(app.dataset.dir==='col'||window.innerWidth<1000)?2:3;
+function visPanels(){const p=getProf();let v=p.order.filter(x=>!p.hidden[x]);if(!v.length)v=['calc'];
+  while(v.length>maxPanels()){const drop=v.filter(x=>x!=='calc').pop();v=v.filter(x=>x!==drop);}return v;}
+function togglePanel(n,on){const p=getProf();
+  if(on){const vis=visPanels();if(vis.length>=maxPanels()){const drop=vis.filter(x=>x!==n&&x!=='calc').pop()||vis.filter(x=>x!==n).pop();p.hidden[drop]=true;toast('This window fits two panels — swapped '+PNAME[drop]+' for '+PNAME[n]);}}
+  p.hidden[n]=!on;if(!p.order.some(x=>!p.hidden[x]))p.hidden[n]=false;profSet({hidden:p.hidden});}
+function setView(v){profSet({view:v});}
+const SIZE_LABEL={'split-row':'full / large, landscape','split-col':'full / large, portrait','medium-port':'half or third, portrait','medium-land':'half, landscape','compact-port':'small, portrait (¼ / Slide Over)','compact-land':'small, landscape (¼)'};
+function applyProf(){
+  const p=getProf(),split=app.dataset.layout==='split';
+  app.dataset.flip=p.flip;app.dataset.hist=p.hist;
+  if(curPad!==p.pad)setPad(p.pad,false);
+  const vis=visPanels(),order=p.flip?vis.slice().reverse():vis;
+  if(split){PANELS.forEach(n=>{const e=panelEl(n);e.classList.toggle('off',!vis.includes(n));e.style.order=order.indexOf(n);});app.dataset.vis=vis.join(' ');}
+  else{const v=PANELS.includes(p.view)?p.view:'calc';PANELS.forEach(n=>{panelEl(n).classList.toggle('off',n!==v);panelEl(n).style.order=0;});app.dataset.vis=v;}
+  $$('#viewseg button').forEach(b=>b.classList.toggle('on',split?vis.includes(b.dataset.v):b.dataset.v===p.view));
+  $('#flipBtn').classList.toggle('on',p.flip);
+  $$('#flist input').forEach(i=>i.inputMode=split?'none':'text');
+  if((vis.includes('tools')||p.view==='tools')&&!tb.childElementCount)renderTools(true);
+  requestAnimationFrame(sizeCanvas);
+}
+$$('#viewseg button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;if(app.dataset.layout==='split')togglePanel(v,!visPanels().includes(v));else setView(v);});
+$('#flipBtn').onclick=()=>profSet({flip:!getProf().flip});
+
+function layout(){
+  const w=window.innerWidth,h=window.innerHeight;
+  const split=(w>=820&&h>=480)||(h>=900&&w>=640);
+  const size=split?'large':(w<460||h<560)?'compact':'medium';
+  const orient=w>h*1.1?'land':'port';
+  app.dataset.layout=split?'split':'single';app.dataset.dir=w>h?'row':'col';app.dataset.size=size;app.dataset.orient=orient;
+  profKey=split?'split-'+(w>h?'row':'col'):size+'-'+orient;
+  const sw=screen.width||w,sh=screen.height||h,SW=w>h?Math.max(sw,sh):Math.min(sw,sh),SH=w>h?Math.min(sw,sh):Math.max(sw,sh),f=(w*h)/(SW*SH);
+  $('#badge').textContent=(f>0.88?'Full':f>0.58?'⅔':f>0.4?'½':f>0.27?'⅓':'¼')+' · '+Math.round(w)+'×'+Math.round(h);
+  applyProf();
+}
+window.addEventListener('resize',layout);
+if(window.ResizeObserver)new ResizeObserver(()=>{const k=profKey;const w=window.innerWidth,h=window.innerHeight;if(app._wh!==w+'x'+h){app._wh=w+'x'+h;layout();}}).observe(document.body);
+
+/* settings → layout section */
+function layoutSettings(el){
+  const p=getProf();
+  el.append(h5('Layout · '+(SIZE_LABEL[profKey]||profKey)));
+  const note=document.createElement('div');note.style.cssText='padding:0 8px 6px;color:var(--dim);font-size:11px';
+  note.textContent='Every window size remembers its own layout. In large windows, drag a ⠿ handle onto another panel to swap them.';el.append(note);
+  const split=app.dataset.layout==='split';
+  const box=document.createElement('div');
+  const draw=()=>{box.innerHTML='';const q=getProf();q.order.forEach((n,i)=>{
+    const r=document.createElement('div');r.className='lrow';
+    if(split){const cb=document.createElement('input');cb.type='checkbox';cb.checked=!q.hidden[n];cb.onchange=()=>{togglePanel(n,cb.checked);draw();};r.append(cb);}
+    const s=document.createElement('span');s.textContent=PNAME[n];r.append(s);
+    const up=document.createElement('button');up.textContent='↑';up.disabled=i===0;up.onclick=()=>{const o=q.order.slice();[o[i-1],o[i]]=[o[i],o[i-1]];profSet({order:o});draw();};
+    const dn=document.createElement('button');dn.textContent='↓';dn.disabled=i===q.order.length-1;dn.onclick=()=>{const o=q.order.slice();[o[i+1],o[i]]=[o[i],o[i+1]];profSet({order:o});draw();};
+    r.append(up,dn);box.append(r);});};
+  draw();el.append(box);
+  el.append(segCtl([[true,'Show history'],[false,'Hide history']],p.hist,v=>profSet({hist:v})));
+  el.append(mi('Reset layout for this size',()=>{store.del('prof_'+profKey);applyProf();closePop();}));
+  el.append(h5('About'));
+  const v=document.createElement('div');v.style.cssText='padding:0 8px 4px;color:var(--dim);font-size:11px';v.textContent='Panel Calc v'+APP_VERSION;el.append(v);
+  el.append(mi('Copy info for a bug report',()=>{copyText(['Panel Calc v'+APP_VERSION,navigator.userAgent,'window '+innerWidth+'×'+innerHeight+' ('+profKey+')','screen '+screen.width+'×'+screen.height,'standalone: '+(navigator.standalone||matchMedia('(display-mode: standalone)').matches)].join('\n'));closePop();}));
+}
+
+/* drag a panel's ⠿ grip onto another panel to swap them */
+let pdrag=null;
+document.addEventListener('pointerdown',e=>{
+  const g=e.target.closest&&e.target.closest('.grip');if(!g||app.dataset.layout!=='split')return;
+  e.preventDefault();pdrag={from:g.closest('.panel').dataset.p,over:null};app.classList.add('dragging');g.setPointerCapture&&g.setPointerCapture(e.pointerId);
+});
+document.addEventListener('pointermove',e=>{
+  if(!pdrag)return;const t=document.elementFromPoint(e.clientX,e.clientY);const pnl=t&&t.closest('.panel');
+  $$('.panel').forEach(x=>x.classList.toggle('droptarget',x===pnl&&pnl.dataset.p!==pdrag.from));pdrag.over=pnl?pnl.dataset.p:null;
+});
+document.addEventListener('pointerup',()=>{
+  if(!pdrag)return;const{from,over}=pdrag;pdrag=null;app.classList.remove('dragging');$$('.panel').forEach(x=>x.classList.remove('droptarget'));
+  if(over&&over!==from){const p=getProf();let o=p.order.slice();if(p.flip)o.reverse();const a=o.indexOf(from),b=o.indexOf(over);[o[a],o[b]]=[o[b],o[a]];if(p.flip)o.reverse();profSet({order:o});toast('Swapped '+PNAME[from]+' and '+PNAME[over]);}
+});
+
+/* ---------- init ---------- */
+buildNavs();buildPad($('#core'),CORE);buildToolTabs();syncToggles();
+wsLoad(WS.cur);
+layout();
+setMode(G.mode);
+if(G.mode==='3d'&&showRow()&&showRow().on)startShowcase(false);
+/* offline support when hosted on the web (not inside the Claude viewer or a local file) */
+try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai|claudeusercontent/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}

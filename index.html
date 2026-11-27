@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Panel Calc">
+<meta name="theme-color" content="#121417">
+<title>Panel Calc</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <button class="wsbtn" id="wsBtn" title="Worksheets"><i></i><span id="wsName">Worksheet</span> ▾</button>
+    <div class="spacer"></div>
+    <div class="seg" id="viewseg"><button data-v="calc">Calc</button><button data-v="graph">Graph</button><button data-v="tools">Tools</button></div>
+    <button class="tbtn" id="degBtn" title="Angle mode">RAD</button>
+    <button class="tbtn hide-c" id="fmtBtn" title="Number format: normal / scientific / engineering">NORM</button>
+    <button class="tbtn" id="flipBtn" title="Flip layout">⇄</button>
+    <button class="tbtn" id="setBtn" title="Settings & layout">⚙</button>
+    <div class="badge hide-c" id="badge">Full</div>
+  </header>
+  <main class="main" id="main">
+    <!-- CALCULATOR -->
+    <section class="panel calc" data-p="calc">
+      <div class="display">
+        <div class="hhead"><span>History</span><button id="clrHist">Clear</button></div>
+        <div class="hist" id="hist"></div>
+        <div class="inrow">
+          <div class="pm" id="pm"></div>
+          <input id="inp" inputmode="none" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="0">
+          <div class="prev" id="prev"></div>
+        </div>
+      </div>
+      <div class="tabs"><button class="grip" title="Drag onto another panel to swap">⠿</button><div class="tabscroll" id="tabs"></div><div class="navs" id="navs"></div></div>
+      <div class="pads" id="pads">
+        <div class="pad subj" id="subj"></div>
+        <div class="pad core" id="core"></div>
+      </div>
+    </section>
+    <!-- GRAPH -->
+    <section class="panel graph" data-p="graph">
+      <div class="gbar">
+        <button class="grip" title="Drag onto another panel to swap">⠿</button>
+        <div class="seg" id="gmode"><button data-m="2d">2D</button><button data-m="3d">3D</button><button data-m="data">Data</button></div>
+        <span class="gopts" id="gopts"></span>
+        <div class="spacer"></div>
+        <button class="tbtn" id="gminus" title="Zoom out">−</button><button class="tbtn" id="gplus" title="Zoom in">+</button>
+        <button class="tbtn" id="greset" title="Reset view">⟲</button>
+        <button class="tbtn" id="gadd" title="Add a function">+ ƒ</button>
+      </div>
+      <div class="flist" id="flist"></div>
+      <div class="sliders" id="sliders"></div>
+      <div class="cwrap"><canvas id="cv"></canvas><div class="ghint" id="ghint"></div></div>
+    </section>
+    <!-- TOOLS -->
+    <section class="panel tools" data-p="tools">
+      <div class="ttabs"><button class="grip" title="Drag onto another panel to swap">⠿</button><div class="tabscroll" id="ttabs"></div></div>
+      <div class="tbody" id="tbody"></div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<script src="core.js"></script>
+<script src="calc.js"></script>
+<script src="graph.js"></script>
+<script src="tools.js"></script>
+<script src="layout.js"></script>
+</body>
+</html>
