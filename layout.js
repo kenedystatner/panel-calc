@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION='0.7.1 · Nov 27 2026';
+const APP_VERSION='0.7.2 · Nov 27 2026';
 /* ============================================================
    Panel layout: per-window-size profiles, panel swapping, init
    ============================================================ */
@@ -97,3 +97,43 @@ setMode(G.mode);
 if(G.mode==='3d'&&showRow()&&showRow().on)startShowcase(false);
 /* offline support when hosted on the web (not inside the Claude viewer or a local file) */
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai|claudeusercontent/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}
+
+/* ---------- drag to scroll (mouse) + wheel-to-sideways on tab rows + edge fades ----------
+   Touch already scrolls natively; this adds click-and-drag for mouse/trackpad users and
+   makes sure a drag never also "taps" the button it started on. */
+(function(){
+  const scrollable=el=>{
+    for(let n=el;n&&n!==document.body;n=n.parentElement){
+      if(n.closest&&n.closest('.pad'))return null;            // keypads type on press; never drag them
+      const cs=getComputedStyle(n);
+      const sx=/(auto|scroll)/.test(cs.overflowX)&&n.scrollWidth>n.clientWidth+1;
+      const sy=/(auto|scroll)/.test(cs.overflowY)&&n.scrollHeight>n.clientHeight+1;
+      if(sx||sy)return n;
+    }
+    return null;
+  };
+  let st=null;
+  document.addEventListener('pointerdown',e=>{
+    if(e.pointerType!=='mouse'||e.button!==0)return;
+    if(e.target.closest('input,textarea,select,canvas,.grip,input[type=range]'))return;
+    const n=scrollable(e.target);if(!n)return;
+    st={n,x:e.clientX,y:e.clientY,sl:n.scrollLeft,stp:n.scrollTop,moved:false,id:e.pointerId};
+  },true);
+  window.addEventListener('pointermove',e=>{
+    if(!st||e.pointerId!==st.id)return;
+    const dx=e.clientX-st.x,dy=e.clientY-st.y;
+    if(!st.moved){if(Math.hypot(dx,dy)<6)return;st.moved=true;document.documentElement.classList.add('dragscroll');}
+    st.n.scrollLeft=st.sl-dx;st.n.scrollTop=st.stp-dy;e.preventDefault();
+  },{passive:false});
+  window.addEventListener('pointerup',()=>{
+    if(!st)return;
+    if(st.moved){const kill=ev=>{ev.stopPropagation();ev.preventDefault();};window.addEventListener('click',kill,{capture:true,once:true});setTimeout(()=>window.removeEventListener('click',kill,true),60);}
+    document.documentElement.classList.remove('dragscroll');st=null;
+  });
+  // mouse wheel scrolls tab rows sideways
+  const sideways=el=>el.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&el.scrollWidth>el.clientWidth){el.scrollLeft+=e.deltaY;e.preventDefault();}},{passive:false});
+  // fade the edge of a tab row when more tabs are hidden that way
+  const fades=el=>{const upd=()=>{el.classList.toggle('more-l',el.scrollLeft>2);el.classList.toggle('more-r',el.scrollLeft+el.clientWidth<el.scrollWidth-2);};
+    el.addEventListener('scroll',upd,{passive:true});new ResizeObserver(upd).observe(el);new MutationObserver(upd).observe(el,{childList:true});upd();};
+  ['#tabs','#ttabs'].forEach(s=>{const el=$(s);if(el){sideways(el);fades(el);}});
+})();

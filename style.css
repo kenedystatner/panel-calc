@@ -240,3 +240,11 @@ input,textarea,.hitem .q,.out,.note{-webkit-user-select:text;user-select:text;-w
 .sheet .two{display:grid;grid-template-columns:1fr 2fr auto;gap:6px;align-items:center}
 .padempty{grid-column:1/-1;grid-row:1/-1;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:13px;border:1px dashed var(--line);border-radius:11px;text-align:center;padding:10px}
 .tabs .t.edit{flex:0 0 auto;min-width:40px;font-size:15px}
+/* scrollable tab rows: grab cursor + edge fades that show there's more */
+.tabscroll{cursor:grab;scroll-behavior:auto}
+html.dragscroll,html.dragscroll *{cursor:grabbing!important}
+.tabscroll.more-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent)}
+.tabscroll.more-l{-webkit-mask-image:linear-gradient(90deg,transparent,#000 34px);mask-image:linear-gradient(90deg,transparent,#000 34px)}
+.tabscroll.more-l.more-r{-webkit-mask-image:linear-gradient(90deg,transparent,#000 34px,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,transparent,#000 34px,#000 calc(100% - 34px),transparent)}
+.ttabs .tabscroll{overflow-x:auto;scrollbar-width:none}
+.tbody,.hist,.flist,.sliders,.pwrap{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
