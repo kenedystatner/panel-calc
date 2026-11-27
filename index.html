@@ -27,6 +27,7 @@
     <!-- CALCULATOR -->
     <section class="panel calc" data-p="calc">
       <div class="display">
+        <button class="grip cgrip" title="Drag onto another panel to swap" aria-label="Move calculator panel">⠿</button>
         <div class="hhead"><span>History</span><button id="clrHist">Clear</button></div>
         <div class="hist" id="hist"></div>
         <div class="inrow">
@@ -35,7 +36,7 @@
           <div class="prev" id="prev" aria-live="polite"></div>
         </div>
       </div>
-      <div class="tabs"><button class="grip" title="Drag onto another panel to swap">⠿</button><div class="tabscroll" id="tabs"></div><div class="navs" id="navs"></div></div>
+      <div class="tabs"><div class="tabscroll" id="tabs"></div><div class="navs" id="navs"></div></div>
       <div class="pads" id="pads">
         <div class="pad subj" id="subj"></div>
         <div class="pad core" id="core"></div>

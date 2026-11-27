@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION='0.7.6 · Nov 27 2026';
+const APP_VERSION='0.8.1 · Nov 27 2026';
 /* ============================================================
    Panel layout: per-window-size profiles, panel swapping, init
    ============================================================ */
@@ -130,7 +130,7 @@ function showUpdateBar(){
   let st=null;
   document.addEventListener('pointerdown',e=>{
     if(e.pointerType!=='mouse'||e.button!==0)return;
-    if(e.target.closest('input,textarea,select,canvas,.grip,input[type=range]'))return;
+    if(e.target.closest('input,textarea,select,canvas,.grip,input[type=range],.tabscroll'))return;
     const n=scrollable(e.target);if(!n)return;
     st={n,x:e.clientX,y:e.clientY,sl:n.scrollLeft,stp:n.scrollTop,moved:false,id:e.pointerId};
   },true);
@@ -145,6 +145,34 @@ function showUpdateBar(){
     if(st.moved){const kill=ev=>{ev.stopPropagation();ev.preventDefault();};window.addEventListener('click',kill,{capture:true,once:true});setTimeout(()=>window.removeEventListener('click',kill,true),60);}
     document.documentElement.classList.remove('dragscroll');st=null;
   });
+  // tab rows: drag sideways with any pointer (finger, Pencil, mouse), with a little momentum.
+  // A drag never counts as a tap on the tab it started on; a plain tap still selects it.
+  let tr=null,glide=0;
+  const rows=['#tabs','#ttabs'].map(s=>$(s)).filter(Boolean);
+  rows.forEach(row=>row.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse'&&e.button!==0)return;
+    cancelAnimationFrame(glide);
+    tr={row,id:e.pointerId,x:e.clientX,sl:row.scrollLeft,moved:false,lx:e.clientX,lt:e.timeStamp,v:0};
+  }));
+  window.addEventListener('pointermove',e=>{
+    if(!tr||e.pointerId!==tr.id)return;
+    const dx=e.clientX-tr.x;
+    if(!tr.moved){if(Math.abs(dx)<7)return;tr.moved=true;tr.x=e.clientX;tr.sl=tr.row.scrollLeft;document.documentElement.classList.add('dragscroll');}
+    tr.row.scrollLeft=tr.sl-(e.clientX-tr.x);
+    const dt=Math.max(1,e.timeStamp-tr.lt);tr.v=0.8*((tr.lx-e.clientX)/dt)+0.2*tr.v;tr.lx=e.clientX;tr.lt=e.timeStamp;
+    e.preventDefault();
+  },{passive:false});
+  const endRow=e=>{
+    if(!tr||e.pointerId!==tr.id)return;
+    const t=tr;tr=null;document.documentElement.classList.remove('dragscroll');
+    if(!t.moved)return;
+    const kill=ev=>{ev.stopPropagation();ev.preventDefault();};
+    window.addEventListener('click',kill,{capture:true,once:true});setTimeout(()=>window.removeEventListener('click',kill,true),80);
+    let v=e.timeStamp-t.lt>90?0:t.v*16,last=performance.now();   // px per frame
+    const step=now=>{const f=Math.min(3,(now-last)/16);last=now;t.row.scrollLeft+=v*f;v*=Math.pow(0.93,f);if(Math.abs(v)>0.4)glide=requestAnimationFrame(step);};
+    if(Math.abs(v)>0.4)glide=requestAnimationFrame(step);
+  };
+  window.addEventListener('pointerup',endRow);window.addEventListener('pointercancel',endRow);
   // mouse wheel scrolls tab rows sideways
   const sideways=el=>el.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&el.scrollWidth>el.clientWidth){el.scrollLeft+=e.deltaY;e.preventDefault();}},{passive:false});
   // fade the edge of a tab row when more tabs are hidden that way

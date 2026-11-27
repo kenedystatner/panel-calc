@@ -11,13 +11,14 @@ The main idea: it should work in any panel. Put it in half the screen, shrink it
 ## What it does
 
 - **Subject keyboards:** Sci, Eng (complex numbers, SI prefixes), Units, Calculus and matrices, Stats, Finance and Chemistry, each with the symbols that subject needs.
-- **Units that carry through the math:** `5[kN] × 2[m]` gives `10 kN·m`, and `25[°C] → [°F]` gives `77 °F`.
-- **Solvers:** equations, derivatives, integrals (including to infinity), sums, min and max.
-- **Stats:** t, χ² and F distributions, t-tests, z-tests, confidence intervals and regression.
+- **Units that carry through the math:** `5[kN] × 2[m]` gives `10 kN·m`, and `25[°C] → [°F]` gives `77 °F`. Physical constants (g, c, h, G, R, ε₀…) carry SI units too, and results keep the units you typed (L, M, mol…).
+- **Solvers:** equations, derivatives, integrals (including to infinity; divergent ones are reported instead of returning a wrong number), sums, min and max, all roots of a polynomial (complex ones included), eigenvalues, and differential equations: single, systems and second order.
+- **Stats:** t, χ² and F distributions, t-tests, z-tests, χ² tests of independence and goodness of fit, one-way ANOVA, confidence intervals and regression.
 - **Finance and econ:** PV, FV, PMT, NPV, IRR, CAGR, elasticity and inflation adjustment. Answers show the formula they used.
 - **Chemistry:** molar mass from element keys, a reaction balancer with limiting reagent and yields, ideal gas law and dilution.
 - **Graphing:** 2D with sliders and point finding, 3D surfaces with contours and cross-section slices, parametric curves and data plots.
 - **Panels:** Calculator, Graph and Tools panels you can show, hide, swap and flip.
+- **Your own variables:** make, edit and delete them from Tools → Vars or the Vars keyboard.
 - **Custom keyboards:** show, hide and reorder the subject keyboards, or build your own from any keys plus ones you make up.
 - **Works offline** once added to the Home Screen, with named worksheets you can export and import as files.
 

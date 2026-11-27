@@ -252,16 +252,47 @@ html.dragscroll,html.dragscroll *{cursor:grabbing!important}
 #updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:80;display:flex;align-items:center;gap:10px;background:#2b3038;border:1px solid #f2a33a80;border-radius:12px;padding:8px 10px 8px 14px;box-shadow:0 10px 30px #0009;font-size:14px;white-space:nowrap}
 #updbar button{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;height:32px;padding:0 14px;font-weight:700}
 #updbar button.later{background:none;color:var(--dim);font-weight:500;padding:0 8px}
-/* every tab always visible: tab rows wrap onto more lines instead of hiding tabs off to the side */
-.tabs{height:auto;min-height:36px;align-items:flex-start}
-.tabs .tabscroll,.ttabs .tabscroll{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none!important;mask-image:none!important;cursor:default}
-.tabs .t{height:34px;flex:1 0 auto;min-width:48px;padding:0 7px}
-.tabs .t.edit{flex:0 0 40px}
+/* tab rows: one line that scrolls sideways. Dragging is handled in layout.js for finger, Pencil,
+   mouse and trackpad alike (touch-action:none), so it behaves the same in Safari, the app and iframes. */
+.tabs,.ttabs{align-items:center}
+.tabscroll,.ttabs .tabscroll{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;touch-action:none;overscroll-behavior-x:contain}
+.tabscroll .t{touch-action:none}
+.tabs{height:38px}
+.tabs .t{height:34px;flex:1 0 auto;min-width:56px;padding:0 12px}
+.tabs .t.edit{flex:0 0 auto;min-width:42px;padding:0 8px}
 .navs .nav{height:34px}
-.ttabs{align-items:flex-start}
-.ttabs .t{height:30px;flex:1 0 auto}
-[data-size=compact] .tabs{min-height:30px}
-[data-size=compact] .tabs .t{height:28px;min-width:42px;padding:0 5px}
+.ttabs .t{height:30px;flex:1 0 auto;padding:0 12px;min-width:0}
+[data-size=compact] .tabs{height:32px}
+[data-size=compact] .tabs .t{height:28px;min-width:46px;padding:0 9px}
 [data-size=compact] .navs .nav{height:28px}
-[data-size=compact] .tabs{height:auto}
-.ttabs .t{padding:0 8px;min-width:0}
+/* variables */
+.vhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vhead h4{margin:0}
+.vhead .tbtn{height:32px;padding:0 12px;font-size:13px}
+.vlist .vi small{max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.varsheet{width:min(480px,100%)}
+.varsheet .tin.bad{border-color:#e5484d}
+.varsheet .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.varsheet .chips .mini.on{border-color:var(--accent);color:var(--accent)}
+.varsheet .varout{min-height:20px;margin-top:8px;font:600 15px var(--mono);color:var(--accent);word-break:break-all}
+.varsheet .varout.err,.varsheet .errtxt{color:#ff7b7b;font-weight:500;font-size:12px}
+.varsheet .muted{margin-top:4px}
+.varsheet .delrow{height:14px}
+.varsheet .danger{color:#ff7b7b;border-color:#ff7b7b55}
+.varsheet .tbtn:disabled{opacity:.45}
+.key.var .l{font-family:var(--mono)}
+/* calculator panel's move handle sits top-left, like Graph and Tools */
+.display{position:relative}
+.cgrip{position:absolute;left:3px;top:3px;width:28px;height:28px;z-index:3;border-radius:7px;padding:0}
+[data-layout=split] .hhead{padding-left:36px}
+[data-layout=split][data-hist=false] .inrow,[data-layout=split][data-size=compact] .inrow{padding-left:30px}
+/* ∫ Area typed bounds */
+.bnds{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--dim)}
+.bnds .bnd{width:58px;height:30px;background:var(--bg);border:1px solid var(--line);border-radius:7px;color:var(--text);font:13px var(--mono);padding:0 6px;outline:0}
+.bnds .bnd:focus{border-color:var(--accent)}
+/* stoichiometry: bigger, easier-to-tap mass fields */
+table.tt td{padding:6px 6px}
+table.tt input{min-width:76px;height:36px;font-size:14px;padding:4px 8px}
+table.tt input:disabled{opacity:.35}
+/* Vars list: keep numbers like 2×10¹ on one line */
+.vlist .vi span{word-break:normal;overflow-wrap:anywhere;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

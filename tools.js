@@ -13,8 +13,8 @@ const nf=(v,d=6)=>isFinite(v)?fmtNum(+(+v).toPrecision(d)):'—';
 const money=v=>isFinite(v)?(v<0?'−':'')+Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
 
 function buildToolTabs(){
-  const t=$('#ttabs');t.innerHTML='';
-  TABS.forEach(([k,l])=>t.append(el('button',{class:'t'+(TT.tab===k?' on':''),onclick:()=>{TT.tab=k;store.set('ttab',k);buildToolTabs();renderTools(true);}},l)));
+  const t=$('#ttabs');keepRow(t,()=>
+  TABS.forEach(([k,l])=>t.append(el('button',{class:'t'+(TT.tab===k?' on':''),onclick:()=>{TT.tab=k;store.set('ttab',k);buildToolTabs();renderTools(true);}},l))));
 }
 function renderTools(force){
   if(!force&&!['vars'].includes(TT.tab))return;
@@ -24,16 +24,20 @@ function renderTools(force){
 
 /* ---------- Vars ---------- */
 function tVars(){
-  tb.append(el('h4',{},'Your variables'));
+  tb.append(el('div',{class:'vhead'},el('h4',{},'Your variables'),el('button',{class:'tbtn on',onclick:()=>openVarEditor()},'＋ New variable')));
   const list=el('div',{class:'vlist'});
   const names=Object.keys(state.vars);
-  if(!names.length)list.append(el('div',{class:'muted'},'None yet. Store one by typing  a = 5  (or  m = 3[kg]) and pressing =.'));
-  names.forEach(n=>list.append(el('div',{class:'vi',onclick:e=>{if(e.target.tagName!=='BUTTON')insert(n);}},el('b',{},n),el('span',{},fmt(state.vars[n])),el('button',{title:'Delete',onclick:()=>{delete state.vars[n];wsSave();graphDirty();renderTools(true);}},'×'))));
+  if(!names.length)list.append(el('div',{class:'muted'},'None yet. Tap ＋ New variable, or type  a = 5  (or  m = 3[kg]) in the calculator and press =.'));
+  names.forEach(n=>{const m=state.vmeta[n]||{};
+    list.append(el('div',{class:'vi',title:'Tap to insert',onclick:e=>{if(!e.target.closest('button'))insert(n);}},
+      el('b',{},n),el('span',{},fmt(state.vars[n])),m.note?el('small',{},m.note):'',
+      el('button',{title:'Edit '+n,'aria-label':'Edit '+n,onclick:()=>openVarEditor(n)},'✎'),
+      el('button',{title:'Delete '+n,'aria-label':'Delete '+n,onclick:()=>deleteVar(n)},'×')));});
   list.append(el('div',{class:'vi',onclick:()=>insert('ans')},el('b',{},'ans'),el('span',{},fmt(state.ans)),el('small',{},'last answer')));
   ['L1','L2','L3','L4'].forEach(k=>{const d=state.data[k];if(d&&d.length)list.append(el('div',{class:'vi',onclick:()=>insert(k)},el('b',{},k),el('span',{},d.length+' values'),el('small',{},'data list')));});
   tb.append(list,el('h4',{},'Constants (tap to insert)'));
   const cl=el('div',{class:'vlist'});
-  Object.keys(CNAME).forEach(k=>cl.append(el('div',{class:'vi',onclick:()=>insert(GREEK[k]||k)},el('b',{},GREEK[k]||k),el('span',{},fmtNum(C[k])),el('small',{},CNAME[k]))));
+  Object.keys(CNAME).forEach(k=>cl.append(el('div',{class:'vi',onclick:()=>insert(GREEK[k]||k)},el('b',{},GREEK[k]||k),el('span',{},state.cu&&CU[k]?fmt(constQ(k)):fmtNum(C[k])),el('small',{},CNAME[k]))));
   tb.append(cl,el('h4',{},'Units'),el('div',{class:'muted',html:'Put units in square brackets: <b>5[kN]·2[m]</b>, <b>9.81[m/s^2]</b>, <b>3[ft]+4[in] → [cm]</b>. SI prefixes work on SI units (μm, kPa, MJ, mmol, kWh). Also: '+Object.keys(UN).filter(k=>!UN[k][2]).join(', ')+'.'}));
   tb.append(el('h4',{},'Tips'),el('div',{class:'muted',html:'Graph sliders: any single letter in a graph (a, b, k…) becomes a slider. Parametric: <b>(cos t, sin t)</b>, <b>(cos t, sin t, t/4)</b>, surfaces <b>(sin v·cos u, sin v·sin u, cos v)</b>. Add a range with |, e.g. <b>(t·cos t, t·sin t) | 0, 20</b>. Points: <b>{L1, L2}</b>.<br>Apple Pencil: tap <b>ABC</b> then write in the input with Scribble, or sketch in Scratch.'}));
 }

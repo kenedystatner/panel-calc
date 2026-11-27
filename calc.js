@@ -9,7 +9,7 @@ const kf=()=>(field&&document.body.contains(field))?field:(field=inp);
 function env(){
   const vars=Object.assign({},state.vars,{ans:state.ans});
   for(const k in state.data)if(state.data[k]&&state.data[k].length)vars[k]=state.data[k];
-  return{vars,deg:state.deg};
+  return{vars,deg:state.deg,top:true};
 }
 const plainText=s=>s.replace(/−/g,'-').replace(/×10([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g,(m,e)=>'E'+unsup(e));
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),1600);}
@@ -42,22 +42,26 @@ function preview(){
   placeCaret();const s=inp.value.trim();prev.classList.remove('err');
   if(!s){prev.textContent='';pmEl.innerHTML='';return;}
   let ast;try{ast=parse(fixSrc(s));pmEl.innerHTML=pp(ast);}catch(e){pmEl.innerHTML='';prev.textContent='';return;}
-  try{const v=compile(ast)(env());prev.textContent=(ast.k==='asg'?ast.n+' = ':'= ')+fmt(v,currentSig(ast));}catch(e){prev.textContent='';}
+  try{const v=checkDiv(ast,compile(ast)(env()));if(realHint(v,s)){prev.textContent='Not a real number · ⚙ Settings → Complex numbers';return;}prev.textContent=(ast.k==='asg'?ast.n+' = ':'= ')+fmt(v,currentSig(ast));}catch(e){prev.textContent='';}
 }
+const hasDiv=n=>!!n&&typeof n==='object'&&((n.k==='b'&&n.op==='/')||['e','l','r','t'].some(k=>hasDiv(n[k]))||(Array.isArray(n.a)&&n.a.some(hasDiv)));
+function checkDiv(ast,v){if(typeof v==='number'&&!Number.isFinite(v)&&!Number.isNaN(v)&&hasDiv(ast))throw Error('Division by zero');return v;}
+const realHint=(v,s)=>typeof v==='number'&&Number.isNaN(v)&&!state.cplx&&/sqrt|√|\^|ln|log|asin|acos/.test(s);
+const HIST_MAX=1000;
 function evaluate(){
   const s=inp.value.trim();if(!s)return;
   try{
-    const ast=parse(fixSrc(s)),E=env(),v=compile(ast)(E);
-    if(ast.k==='asg'){state.vars[ast.n]=v;}
+    const ast=parse(fixSrc(s)),E=env(),v=checkDiv(ast,compile(ast)(E));
+    if(ast.k==='asg'){state.vars[ast.n]=v;const m=state.vmeta[ast.n]||{};state.vmeta[ast.n]={src:s.replace(/^[^=]*=/,'').trim(),note:m.note||''};}
     state.ans=v;
     const sf=currentSig(ast);
     let note=noteFor(ast,E);
     if(typeof v==='number'&&Number.isNaN(v)&&!state.cplx&&/sqrt|√|\^|ln|log|asin|acos/.test(s))note='Not a real number. To get complex answers like 2i, turn on complex numbers in ⚙ Settings.';
     state.hist.push({q:s,v:ser(v),a:ast.k==='asg'?ast.n:null,sf,note,sfa:state.sig==='auto'&&sf?sf:0});
-    let trimmed=false;if(state.hist.length>200){state.hist.shift();trimmed=true;}
+    let trimmed=false;if(state.hist.length>HIST_MAX){state.hist.shift();trimmed=true;if(!evaluate.told){evaluate.told=1;toast('History keeps your latest '+HIST_MAX+' answers');}}
     inp.value='';cpos=null;preview();renderHist(trimmed?'trim':true);wsSave(true);
     if(getComputedStyle(histEl).display==='none'){prev.textContent=s+'  =  '+fmt(v,sf);}
-    if(ast.k==='asg'){graphDirty();renderTools();}
+    if(ast.k==='asg'){graphDirty();renderTools();refreshVarPad();}
   }catch(e){prev.textContent=e.message;prev.classList.add('err');}
 }
 function resultNode(v,sf){
@@ -97,6 +101,7 @@ function histMenu(anchor,h,v){
     el.append(
       mi('Insert result',()=>{closePop();insert(raw(v));}),
       mi('Insert expression',()=>{closePop();insert(h.q);}),
+      mi('Save as a variable…',()=>{closePop();openVarEditor(null,raw(v));}),
       h5('Copy'),
       mi('Result  ('+plainText(res).slice(0,28)+')',()=>{copyText(plainText(res));closePop();}),
       mi('Expression = result',()=>{copyText(h.q+' = '+plainText(res));closePop();}),
@@ -171,13 +176,16 @@ const PADS={
     [['solve','solve(|,1)','fn','f(x)=0'],['d/dx','deriv(|,)','fn','f, x₀'],['∫','integ(|,,)','fn','f, a, b'],['Σx','sumx(|,,)','fn','f, a, b'],['=','=','op']],
     [['min','fmin(|,,)','fn','f, a, b'],['max','fmax(|,,)','fn','f, a, b'],['x','x','fn'],['∞','∞','fn'],['{ }','{|}','fn','list']],
     [['[[ ]]','{{|},{}}','fn','matrix'],['det','det(|)','fn'],['A⁻¹','inv(|)','fn'],['Aᵀ','transpose(|)','fn long'],['A·B','mmul(|,)','fn']],
-    [['Ax=b','linsolve(|,)','fn long'],['dot','dot(|,)','fn'],['cross','cross(|,)','fn'],['‖v‖','norm(|)','fn'],['I','eye(|)','fn','identity']]]},
+    [['Ax=b','linsolve(|,)','fn long'],['dot','dot(|,)','fn'],['cross','cross(|,)','fn'],['‖v‖','norm(|)','fn'],['I','eye(|)','fn','identity']],
+    [['eig','eig(|)','fn','eigenvalues'],['roots','roots({|})','fn','poly coeffs'],['ODE','ode(|,,,)','fn','f,x₀,y₀,x'],['d²/dx²','deriv(|,,2)','fn','f, x₀'],['tr','trace(|)','fn','trace']],
+    [['y″ ODE','ode2(|,,,,)','fn','f,x₀,y₀,y′₀,x'],['y1','y1','fn','system'],['y2','y2','fn','system'],['dy','dy','fn','y′ in ode2'],['{ }','{|}','fn','list']]]},
   stat:{name:'Stats',cols:6,rows:[
     [['{ }','{|}','fn','list'],['mean','mean(|)','fn'],['median','median(|)','fn long'],['s','sd(|)','fn','sample sd'],['var','var(|)','fn'],['σₙ','psd(|)','fn','pop sd']],
     [['nCr','nCr(|,)','fn'],['nPr','nPr(|,)','fn'],['Σ','sum(|)','fn'],['min','min(|)','fn'],['max','max(|)','fn'],['pctl','pctl(|,0.9)','fn','L,p']],
     [['Φ(x)','normcdf(|)','fn','x,μ,σ'],['φ(x)','normpdf(|)','fn','x,μ,σ'],['Φ⁻¹','invnorm(|)','fn','p,μ,σ'],['Bin','binompdf(|,,)','fn','n,p,k'],['Bin≤','binomcdf(|,,)','fn','n,p,k'],['Pois','poisspdf(|,)','fn','λ,k']],
     [['t cdf','tcdf(|,)','fn','t,df'],['t⁻¹','invt(|,)','fn','p,df'],['χ² cdf','chi2cdf(|,)','fn','x,k'],['F cdf','fcdf(|,,)','fn','x,d₁,d₂'],['z-test','ztest(|,,)','fn long','L,μ₀,σ'],['L2','L2','fn']],
-    [['linreg','linreg(|,)','fn long','x,y'],['r','corr(|,)','fn','corr'],['t-test','ttest(|,)','fn long','L,μ₀'],['2-samp','ttest2(|,)','fn long','L₁,L₂'],['CI μ','cimean(|,0.95)','fn','L,conf'],['L1','L1','fn']]]},
+    [['linreg','linreg(|,)','fn long','x,y'],['r','corr(|,)','fn','corr'],['t-test','ttest(|,)','fn long','L,μ₀'],['2-samp','ttest2(|,)','fn long','L₁,L₂'],['CI μ','cimean(|,0.95)','fn','L,conf'],['L1','L1','fn']],
+    [['χ² test','chi2test(|)','fn long','table'],['ANOVA','anova(|,)','fn long','L₁,L₂,…'],['Q1','pctl(|,0.25)','fn','quartile'],['Q3','pctl(|,0.75)','fn','quartile'],['L3','L3','fn'],['L4','L4','fn']]]},
   fin:{name:'Fin',cols:5,rows:[
     [['PV','pv(|,,)','fn','r,n,pmt'],['FV','fv(|,,)','fn','r,n,pmt'],['PMT','pmt(|,,)','fn','r,n,pv'],['N','nper(|,,)','fn','r,pmt,pv'],['RATE','rate(|,,)','fn long','n,pmt,pv']],
     [['NPV','npv(|,{})','fn','r,{cf₀…}'],['IRR','irr({|})','fn','{cf₀…}'],['CAGR','cagr(|,,)','fn long','b,e,yrs'],['EAR','ear(|,12)','fn','apr,m'],['%Δ','pctchg(|,)','fn','old,new']],
@@ -188,6 +196,7 @@ const PADS={
     [['P','@el P','el'],['Cl','@el Cl','el'],['Na','@el Na','el'],['K','@el K','el'],['Ca','@el Ca','el'],['Fe','@el Fe','el']],
     [['Cu','@el Cu','el'],['Mg','@el Mg','el'],['Br','@el Br','el'],['·','@el ·','el','hydrate'],['pX','p(|)','fn','−log₁₀'],['10⁻ˣ','ip(|)','fn','antilog']],
     [['Nᴀ','NA','fn','6.022e23'],['R','R','fn','8.314'],['P=','gasP(|,,)','fn','n,T,V'],['n=','gasn(|,,)','fn','P,V,T'],['C₁V₁','dil(|,,)','fn','→ V₂'],['F','F','fn','96485']]]},
+  vars:{name:'Vars',cols:5,rows:[],dynamic:true},
 };
 const CORE={cols:5,rows:[
   [['AC','@ac','ac'],['(','(','op'],[')',')','op'],[',',',','op'],['⌫','@bs','op']],
@@ -220,6 +229,7 @@ function doKey(ins){
   else if(a==='ac'){const f=kf();f.value='';if(f===inp)cpos=null;f.dispatchEvent(new Event('input',{bubbles:true}));}
   else if(a==='bs')backspace();
   else if(a==='plot')plotFromCalc();
+  else if(a==='newvar')openVarEditor();
   else if(a==='el')element(arg);
   else if(a.startsWith('pre'))prefixKey(a.slice(3));
   else if(a==='left')moveCaret(-1);
@@ -236,11 +246,19 @@ function attachKeys(container){
   const up=()=>{$$('.down').forEach(k=>k.classList.remove('down'));clearTimeout(rep);clearInterval(rep);};
   ['pointerup','pointercancel','pointerleave'].forEach(t=>container.addEventListener(t,up));
 }
+// keep a tab row's scroll position across rebuilds, and bring the selected tab fully into view
+function keepRow(t,fill){
+  const sl=t.scrollLeft;t.innerHTML='';fill();t.scrollLeft=sl;
+  const on=t.querySelector('.on');if(!on)return;
+  const l=on.offsetLeft-t.offsetLeft,r=l+on.offsetWidth,pad=24;
+  if(l<t.scrollLeft+pad)t.scrollLeft=Math.max(0,l-pad);
+  else if(r>t.scrollLeft+t.clientWidth-pad)t.scrollLeft=r-t.clientWidth+pad;
+}
 function buildTabs(){
-  const t=$('#tabs');t.innerHTML='';
+  const t=$('#tabs');keepRow(t,()=>{
   visiblePads().forEach(k=>{const d=PADS[k];const b=document.createElement('button');b.className='t'+(curPad===k?' on':'');b.textContent=d.name;b.onclick=()=>setPad(k);t.append(b);});
   const ed=document.createElement('button');ed.className='t edit';ed.textContent='✎';ed.title='Customize keyboards';ed.setAttribute('aria-label','Customize keyboards');ed.onclick=()=>openKbEditor();t.append(ed);
-  const on=t.querySelector('.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
+  });
 }
 function buildNavs(){
   const n=$('#navs');n.innerHTML='';
@@ -288,6 +306,7 @@ $('#setBtn').onclick=()=>openPop($('#setBtn'),el=>{
   el.append(h5('Number format'),segCtl([['norm','Normal'],['sci','Scientific'],['eng','Eng / SI']],state.fmt,v=>setOpt('fmt',v)));
   el.append(h5('Significant figures'),segCtl([[0,'Off'],['auto','Auto'],[2,'2'],[3,'3'],[4,'4'],[5,'5'],[6,'6']],state.sig,v=>setOpt('sig',v)));
   const sn=document.createElement('div');sn.className='muted';sn.style.cssText='padding:0 8px 4px;color:var(--dim);font-size:11px';sn.textContent='Auto uses the fewest significant figures among the numbers you typed (× ÷ rule).';el.append(sn);
+  el.append(h5('Constants (g, c, h, G, R, ε₀…)'),segCtl([[true,'With SI units'],[false,'Plain numbers']],state.cu,v=>setOpt('cu',v)));
   el.append(h5('Complex numbers'),segCtl([[false,'Real only'],[true,'Allow √−1 → i']],state.cplx,v=>setOpt('cplx',v)),segCtl([[false,'a + bi'],[true,'r ∠ θ']],state.polar,v=>setOpt('polar',v)));
   layoutSettings(el);
 });
@@ -300,7 +319,7 @@ let wsTimer=null;
 function wsSave(now){
   clearTimeout(wsTimer);
   const doit=()=>{const vars={};for(const k in state.vars)vars[k]=ser(state.vars[k]);
-    store.set('ws_'+WS.cur,{hist:state.hist,vars,ans:ser(state.ans),data:state.data,rows:typeof G!=='undefined'?G.rows.map(r=>({e:r.e,on:r.on})):undefined,sl:typeof G!=='undefined'?G.sl:undefined});
+    store.set('ws_'+WS.cur,{hist:state.hist,vars,vmeta:state.vmeta,ans:ser(state.ans),data:state.data,rows:typeof G!=='undefined'?G.rows.map(r=>({e:r.e,on:r.on})):undefined,sl:typeof G!=='undefined'?G.sl:undefined});
     store.set('wslist',WS.list);store.set('wscur',WS.cur);};
   if(now)doit();else wsTimer=setTimeout(doit,250);
 }
@@ -310,10 +329,11 @@ function wsLoad(id){
   WS.cur=id;const d=objOf(store.get('ws_'+id,{}));
   state.hist=arrOf(d.hist).filter(h=>h&&typeof h.q==='string').map(h=>Object.assign({},h,{sf:typeof h.sf==='number'?h.sf:0,note:typeof h.note==='string'?h.note:null,a:typeof h.a==='string'?h.a:null}));
   state.vars={};const dv=objOf(d.vars);for(const k in dv)if(/^[A-Za-z_\u0370-\u03FF][\w\u0370-\u03FF₀-₉]*$/.test(k))state.vars[k]=des(dv[k]);
+  state.vmeta={};const dm=objOf(d.vmeta);for(const k in state.vars){const m=objOf(dm[k]);state.vmeta[k]={src:typeof m.src==='string'?m.src.slice(0,300):'',note:typeof m.note==='string'?m.note.slice(0,60):''};}
   state.ans=d.ans!=null?des(d.ans):0;const dd=objOf(d.data);state.data={};['L1','L2','L3','L4'].forEach(k=>state.data[k]=arrOf(dd[k]).map(Number).filter(Number.isFinite));
   if(typeof G!=='undefined')graphLoad(d.rows,d.sl);
   $('#wsName').textContent=(WS.list.find(w=>w.id===id)||{}).name||'Worksheet';
-  inp.value='';cpos=null;preview();renderHist();if(typeof renderTools==='function')renderTools();
+  inp.value='';cpos=null;preview();renderHist();if(typeof renderTools==='function')renderTools();refreshVarPad();
   store.set('wscur',id);
 }
 $('#wsBtn').onclick=()=>openPop($('#wsBtn'),function build(el){
@@ -340,9 +360,9 @@ $('#wsBtn').onclick=()=>openPop($('#wsBtn'),function build(el){
 /* ---------- plot from calculator ---------- */
 function plotFromCalc(){
   let s=inp.value.trim();if(!s&&state.hist.length)s=state.hist[state.hist.length-1].q;if(!s)return;
-  graphAddRow(s);
   if(app.dataset.layout==='single')setView('graph');
   else if(!visPanels().includes('graph'))togglePanel('graph',true);
+  graphAddRow(s,true);
 }
 
 /* ---------- visible caret (shown when the expression box isn't focused) ---------- */
@@ -424,7 +444,7 @@ function openKbEditor(editId){
     const h=document.createElement('h5');h.textContent='New keyboard';box.append(h);
     const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
     row.append(btn('+ Blank',()=>edit(newKeyboard()),'tbtn on'));
-    BUILTIN_PADS.forEach(k=>row.append(btn('Copy '+PADS[k].name,()=>edit(newKeyboard(k)),'tbtn')));
+    BUILTIN_PADS.filter(k=>!PADS[k].dynamic).forEach(k=>row.append(btn('Copy '+PADS[k].name,()=>edit(newKeyboard(k)),'tbtn')));
     box.append(row);
   }
   function edit(id){
@@ -444,7 +464,7 @@ function openKbEditor(editId){
         const info=document.createElement('span');info.className='muted';info.style.alignSelf='center';info.textContent='inserts  '+cc.keys[sel][1].replace('|','▮');a.append(info);box.append(a);}
       const h3=document.createElement('h5');h3.textContent='Add keys from';box.append(h3);
       const sg=document.createElement('div');sg.className='seg';sg.style.flexWrap='wrap';
-      BUILTIN_PADS.forEach(k=>{const b=btn(PADS[k].name,()=>{src=k;draw();});if(k===src)b.className='on';sg.append(b);});box.append(sg);
+      BUILTIN_PADS.filter(k=>!PADS[k].dynamic).forEach(k=>{const b=btn(PADS[k].name,()=>{src=k;draw();});if(k===src)b.className='on';sg.append(b);});box.append(sg);
       const pg=document.createElement('div');pg.className='kgrid';
       PADS[src].rows.flat().forEach(k=>{const b=document.createElement('button');b.className='key '+(k[2]||'');const l=document.createElement('span');l.className='l';l.textContent=k[0];b.append(l);if(k[3]){const s=document.createElement('span');s.className='s';s.textContent=k[3];b.append(s);}
         b.onclick=()=>{if(cc.keys.length>=36){toast('A keyboard holds up to 36 keys');return;}cc.keys.push([k[0],k[1],k[2]||'fn',k[3]||'']);saveKB();toast('Added '+k[0]);draw();};pg.append(b);});
@@ -498,3 +518,89 @@ function tapPlace(clientX){setField(inp);setSel(inp,indexAtX(clientX));placeCare
 // After ABC (box focused for typing or Scribble), taps behave normally.
 inp.addEventListener('touchstart',e=>{if(focused(inp)||e.touches.length!==1)return;e.preventDefault();tapPlace(e.touches[0].clientX);},{passive:false});
 inp.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||focused(inp))return;e.preventDefault();tapPlace(e.clientX);});
+
+
+/* ---------- your own variables: create, edit, delete ---------- */
+const VAR_RE=/^[A-Za-z_Ͱ-Ͽ][A-Za-z0-9_Ͱ-Ͽ₀-₉]*$/;
+const VAR_RESERVED=new Set(['x','y','ans','i','j','e','π','pi','inf','to','mm','L1','L2','L3','L4']);
+function varNameProblem(n){
+  if(!n)return'Give it a name';
+  if(n.length>16)return'Keep the name to 16 characters or fewer';
+  if(!VAR_RE.test(n))return'Names start with a letter and use only letters, digits, _ or subscripts (e.g. m₁, v_0, ΔT)';
+  if(VAR_RESERVED.has(n)||(typeof ALIAS!=='undefined'&&ALIAS[n]))return'"'+n+'" is already used by the calculator (x and y are the graph and solver variables)';
+  if(FN[n]||(typeof LAZY!=='undefined'&&LAZY[n]))return'"'+n+'" is a function name';
+  if(n in C)return'"'+n+'" is a built-in constant';
+  return null;
+}
+function varValue(src){
+  const s=String(src||'').trim();if(!s)throw Error('Enter a value');
+  const ast=parse(s);if(ast.k==='asg')throw Error('Just the value, without "name ="');
+  const v=compile(ast)(env());
+  if(typeof v==='number'&&!Number.isFinite(v))throw Error('That doesn’t give a finite number');
+  return v;
+}
+function setVar(name,v,src,note,oldName){
+  if(oldName&&oldName!==name){delete state.vars[oldName];delete state.vmeta[oldName];}
+  state.vars[name]=v;state.vmeta[name]={src:String(src||'').trim(),note:String(note||'').trim().slice(0,60)};
+  varsChanged();
+}
+function deleteVar(n){delete state.vars[n];delete state.vmeta[n];varsChanged();}
+function varsChanged(){wsSave(true);if(typeof graphDirty==='function')graphDirty();if(typeof renderTools==='function')renderTools(true);refreshVarPad();preview();}
+function refreshVarPad(){
+  const names=Object.keys(state.vars),keys=names.map(n=>{const s=plainText(fmt(state.vars[n]));return[n,n,'fn var',s.length>11?s.slice(0,10)+'…':s];});
+  keys.push(['＋ New','@newvar','act','variable'],['ans','ans','fn','last answer']);
+  const cols=keys.length<=10?5:6,rows=[];for(let i=0;i<keys.length;i+=cols)rows.push(keys.slice(i,i+cols));
+  while(rows.length<4)rows.push([]);   // keep keys normal-sized when there are only a few
+  PADS.vars.cols=cols;PADS.vars.rows=rows;
+  if(curPad==='vars')buildPad($('#subj'),PADS.vars);
+}
+function openVarEditor(editName,presetSrc){
+  closePop();
+  let bg=document.getElementById('sheet');if(bg)bg.remove();
+  bg=document.createElement('div');bg.id='sheet';bg.className='sheetbg';
+  const box=document.createElement('div');box.className='sheet varsheet';box.setAttribute('role','dialog');
+  bg.append(box);document.body.append(bg);
+  const close=()=>{bg.remove();};
+  bg.addEventListener('pointerdown',e=>{if(e.target===bg)close();});
+  const mk=(tag,props)=>Object.assign(document.createElement(tag),props||{});
+  let editing=editName&&editName in state.vars?editName:null;
+  function draw(){
+    box.innerHTML='';box.setAttribute('aria-label',editing?'Edit variable':'New variable');
+    const h=mk('div',{className:'sh'});h.append(mk('h3',{textContent:editing?'Edit '+editing:'New variable'}));
+    const cancel=mk('button',{className:'mini',textContent:'Cancel',onclick:close});const save=mk('button',{className:'tbtn on',textContent:'Save'});h.append(cancel,save);box.append(h);
+    const lab=t=>mk('h5',{textContent:t});
+    const name=mk('input',{className:'tin',placeholder:'e.g. g, mass, v_0, R₁',maxLength:16,autocapitalize:'off',spellcheck:false,value:editing||''});name.setAttribute('autocorrect','off');name.setAttribute('aria-label','Variable name');
+    const val=mk('input',{className:'tin',placeholder:'e.g. 9.81[m/s^2], 2π·0.5, {1,2,3}',maxLength:300,autocapitalize:'off',spellcheck:false});val.setAttribute('autocorrect','off');val.setAttribute('aria-label','Value');
+    val.value=editing?(state.vmeta[editing]&&state.vmeta[editing].src||raw(state.vars[editing])):(presetSrc||'');
+    const note=mk('input',{className:'tin',placeholder:'optional, e.g. gravity, beam length',maxLength:60,value:editing&&state.vmeta[editing]?state.vmeta[editing].note:''});note.setAttribute('aria-label','Note');
+    const out=mk('div',{className:'varout'});
+    const chips=mk('div',{className:'chips'});
+    [['ans','last answer'],['9.81[m/s^2]','g'],['101.325[kPa]','1 atm'],['{1,2,3}','list']].forEach(([s,l])=>chips.append(mk('button',{className:'mini',textContent:l,onclick:()=>{val.value=s;check();val.focus();}})));
+    box.append(lab('Name'),name,lab('Value'),val,chips,out,lab('Note'),note);
+    const hint=mk('div',{className:'muted',textContent:'The value can be any expression: numbers, units in [ ], lists, matrices, or other variables. It is worked out once and stored, like typing  name = value  in the calculator. Variables belong to this worksheet.'});box.append(hint);
+    const names=Object.keys(state.vars);
+    if(names.length){box.append(lab('Your variables'));const ex=mk('div',{className:'chips'});
+      names.forEach(n=>ex.append(mk('button',{className:'mini'+(n===editing?' on':''),textContent:n,onclick:()=>{editing=n;draw();}})));
+      ex.append(mk('button',{className:'mini',textContent:'＋ New',onclick:()=>{editing=null;draw();}}));box.append(ex);}
+    if(editing){const del=mk('button',{className:'mini danger',textContent:'Delete '+editing,onclick:()=>{const n=editing;deleteVar(n);toast('Deleted '+n);close();}});box.append(mk('div',{className:'delrow'}),del);}
+    function check(){
+      const n=name.value.trim();let prob=varNameProblem(n);
+      if(!prob&&n!==editing&&n in state.vars)prob='"'+n+'" already exists. Saving will replace it.';
+      let v=null,verr=null;try{v=varValue(val.value);}catch(e){verr=val.value.trim()?e.message:null;}
+      out.className='varout'+(verr?' err':'');
+      out.textContent=verr?verr:(v!=null?'= '+fmt(v):'');
+      const blocking=prob&&!/already exists/.test(prob);
+      name.classList.toggle('bad',!!(n&&blocking));
+      name.title=prob||'';nameMsg.textContent=n?(prob||''):'';nameMsg.className='muted'+(blocking?' errtxt':'');
+      save.disabled=!!(blocking||verr||v==null);
+      return !save.disabled&&{n,v};
+    }
+    const nameMsg=mk('div',{className:'muted'});name.after(nameMsg);
+    name.oninput=check;val.oninput=check;
+    const doSave=()=>{const r=check();if(!r)return;setVar(r.n,r.v,val.value,note.value,editing);toast('Saved '+r.n+' = '+plainText(fmt(r.v)).slice(0,30));close();};
+    save.onclick=doSave;[name,val,note].forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();doSave();}if(e.key==='Escape')close();}));
+    check();setTimeout(()=>(editing||presetSrc?val:name).focus(),40);
+  }
+  draw();
+}
+refreshVarPad();

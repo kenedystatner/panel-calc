@@ -101,9 +101,11 @@ function renderRows(){
   });
   renderSliders();
 }
-function graphAddRow(s){
+function graphAddRow(s,fit){
   const empty=G.rows.find(r=>!r.e.trim());const r=empty||{e:'',on:true};r.e=s;r.on=true;if(!empty)G.rows.push(r);
-  prepRow(r);renderRows();saveRows();if(r.c)setMode(FAM3.has(r.c.kind)?'3d':'2d');surf=null;draw();
+  prepRow(r);renderRows();saveRows();if(r.c)setMode(FAM3.has(r.c.kind)?'3d':'2d');surf=null;
+  if(fit&&r.c&&r.c.kind==='2d')requestAnimationFrame(()=>{fitView(r);draw();});
+  draw();
 }
 $('#gadd').onclick=()=>{G.rows.push({e:'',on:true});renderRows();const ins=$$('#flist input');const last=ins[ins.length-1];field=last;if(app.dataset.layout!=='split')last.focus();};
 function renderSliders(){
@@ -152,7 +154,12 @@ function setMode(m){
   const tb=(label,on,fn,title)=>{const b=document.createElement('button');b.className='tbtn'+(on?' on':'');b.textContent=label;if(title)b.title=title;b.onclick=()=>{fn();setMode(G.mode);draw();};o.append(b);};
   if(m==='2d'){
     tb('Points',G.pts,()=>{G.pts=!G.pts;store.set('gpts',G.pts);G.selMark=null;},'Zeros, extrema and intersections');
-    tb('∫ Area',G.shadeOn,()=>{G.shadeOn=!G.shadeOn;G.shade=null;},'Tap two x-positions to shade and integrate');
+    tb('∫ Area',G.shadeOn,()=>{G.shadeOn=!G.shadeOn;G.shade=null;},'Tap two x-positions to shade and integrate, or type the bounds');
+    if(G.shadeOn){const mk=(ph,val)=>{const i=document.createElement('input');i.className='bnd';i.placeholder=ph;i.dataset.kp='1';i.inputMode='decimal';i.autocomplete='off';i.setAttribute('aria-label',ph==='a'?'Lower bound':'Upper bound');if(val!=null)i.value=tick(+(+val).toPrecision(6));return i;};
+      const a=mk('a',G.shade?G.shade.a:null),b=mk('b',G.shade?G.shade.b:null);
+      const go=()=>{const ev=s=>{const t=s.trim();if(!t)return NaN;try{return num(compile(parse(t))(genv()));}catch(e){return NaN;}};const A=ev(a.value),B=ev(b.value);if(Number.isFinite(A)&&Number.isFinite(B)&&A!==B)shadeFromInputs(A,B);};
+      [a,b].forEach(i=>{i.addEventListener('change',go);i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go();i.blur();}});});
+      const sp=document.createElement('span');sp.className='bnds';sp.append('from ',a,' to ',b);o.append(sp);}
   }else if(m==='3d'){
     tb('Contours',G.contour,()=>{G.contour=!G.contour;store.set('gcont',G.contour);});
     tb('Slice',G.slice.on,()=>{G.slice.on=!G.slice.on;});
@@ -177,6 +184,24 @@ function setFast(on){if(fastMode===on)return;fastMode=on;const t=on?1:fullDPR();
 function sizeCanvas(){const r=cv.parentElement.getBoundingClientRect();if(r.width<2||r.height<2)return;DPR=fastMode?1:fullDPR();W=r.width;H=r.height;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);surf=null;render();}
 let pend=false;function draw(){if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;render();});}
 function render(){if(W<2)return;ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);ctx.font='11px '+MONO;if(G.mode==='3d')render3D();else if(G.mode==='data')renderData();else render2D();}
+// fit the 2D view to a function: find its zeros and turning points over a wide range, then frame them
+function fitView(r){
+  if(W<10||H<10)return;const E=genv(),f=x=>{E.vars.x=x;const y=evalNum(r.c.f,E);return Number.isFinite(y)?y:NaN;};
+  const feats=[];const R=1e4,N=4000;let px=null,py=NaN,pd=NaN;
+  for(let i=0;i<=N;i++){const t=-1+2*i/N,x=R*Math.sign(t)*Math.pow(Math.abs(t),3),y=f(x);
+    if(Number.isFinite(y)&&Number.isFinite(py)){if(y===0||(py<0)!==(y<0))feats.push(x);const d=y-py;if(Number.isFinite(pd)&&(d<0)!==(pd<0)&&d!==0)feats.push(px);pd=d;}
+    px=x;py=y;}
+  let x0,x1;
+  if(feats.length){x0=Math.min(...feats);x1=Math.max(...feats);if(x0>0&&x0<0.3*x1)x0=0;if(x1<0&&x1>0.3*x0)x1=0;}
+  else return;
+  let span=x1-x0;if(span<1e-9){span=Math.max(2,Math.abs(x0));x0-=span/2;x1+=span/2;}
+  x0-=span*0.12;x1+=span*0.12;
+  const ys=[];for(let i=0;i<=400;i++){const y=f(x0+(x1-x0)*i/400);if(Number.isFinite(y))ys.push(y);}
+  if(!ys.length)return;ys.sort((a,b)=>a-b);let y0=ys[Math.floor(ys.length*0.02)],y1=ys[Math.ceil(ys.length*0.98)-1];
+  y0=Math.min(y0,0);y1=Math.max(y1,0);const yr=(y1-y0)||1;y0-=yr*0.1;y1+=yr*0.12;
+  const s=Math.min(W/(x1-x0),H/(y1-y0));if(!Number.isFinite(s)||s<=0)return;
+  G.v2={cx:(x0+x1)/2,cy:(y0+y1)/2,s:Math.max(0.02,Math.min(5e4,s))};G.trace=null;G.shade=null;G.selMark=null;
+}
 function niceStep(r){const p=Math.pow(10,Math.floor(Math.log10(r))),n=r/p;return(n<1.5?1:n<3.5?2:n<7.5?5:10)*p;}
 const tick=v=>{const a=Math.abs(v);if(a!==0&&(a>=1e5||a<1e-3))return v.toExponential(1).replace('e','ᴇ');return String(+v.toPrecision(6));};
 function axes2D(x0,x1,y0,y1,X,Y,s,sy){
@@ -368,12 +393,12 @@ function render3D(){
 /* ---------- Data mode ---------- */
 function renderData(){
   const L=k=>(state.data[k]||[]).filter(isFinite);const d1=L('L1'),d2=L('L2');
-  const pad={l:46,r:14,t:16,b:30},pw=W-pad.l-pad.r,ph=H-pad.t-pad.b;
-  const frame=(x0,x1,y0,y1)=>{const X=x=>pad.l+(x-x0)/(x1-x0)*pw,Y=y=>pad.t+ph-(y-y0)/(y1-y0)*ph;
+  const pad={l:46,r:14,t:16,b:48},pw=W-pad.l-pad.r,ph=H-pad.t-pad.b;
+  const frame=(x0,x1,y0,y1,noY)=>{const X=x=>pad.l+(x-x0)/(x1-x0)*pw,Y=y=>pad.t+ph-(y-y0)/(y1-y0)*ph;
     ctx.strokeStyle='#ffffff30';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(pad.l,pad.t);ctx.lineTo(pad.l,pad.t+ph);ctx.lineTo(pad.l+pw,pad.t+ph);ctx.stroke();
     ctx.fillStyle='#8b919b';const sx=niceStep((x1-x0)/6),sy=niceStep((y1-y0)/5);
     for(let g=Math.ceil(x0/sx)*sx;g<=x1+1e-9;g+=sx){ctx.fillText(tick(+g.toPrecision(8)),X(g)-8,pad.t+ph+16);}
-    for(let g=Math.ceil(y0/sy)*sy;g<=y1+1e-9;g+=sy){ctx.strokeStyle='#ffffff10';ctx.beginPath();ctx.moveTo(pad.l,Y(g));ctx.lineTo(pad.l+pw,Y(g));ctx.stroke();ctx.fillText(tick(+g.toPrecision(8)),4,Y(g)+4);}
+    if(!noY)for(let g=Math.ceil(y0/sy)*sy;g<=y1+1e-9;g+=sy){ctx.strokeStyle='#ffffff10';ctx.beginPath();ctx.moveTo(pad.l,Y(g));ctx.lineTo(pad.l+pw,Y(g));ctx.stroke();ctx.fillText(tick(+g.toPrecision(8)),4,Y(g)+4);}
     return{X,Y};};
   if(G.dmode==='scatter'){
     if(d1.length<2||d2.length<2){$('#ghint').textContent='Scatter needs L1 (x) and L2 (y) — add data in Tools → Data';return;}
@@ -388,7 +413,7 @@ function renderData(){
     const sets=['L1','L2','L3','L4'].map(k=>[k,L(k)]).filter(([,d])=>d.length);
     if(!sets.length){$('#ghint').textContent='Add data in Tools → Data';return;}
     const all=sets.flatMap(([,d])=>d);let x0=Math.min(...all),x1=Math.max(...all);const m=(x1-x0)*0.08||1;x0-=m;x1+=m;
-    const{X}=frame(x0,x1,0,1);const bh=Math.min(46,ph/sets.length*0.5);
+    const{X}=frame(x0,x1,0,1,true);const bh=Math.min(46,ph/sets.length*0.5);
     sets.forEach(([k,d],i)=>{
       const q1=pctl(d,.25),q2=pctl(d,.5),q3=pctl(d,.75),iqr=q3-q1,lo=Math.min(...d.filter(v=>v>=q1-1.5*iqr)),hi=Math.max(...d.filter(v=>v<=q3+1.5*iqr));
       const cy=pad.t+ph*(i+0.5)/sets.length,col=COLORS[i%6];
@@ -429,17 +454,33 @@ function zoomAt(mx,my,k){
   if(G.mode==='2d'){const v=G.v2,wx=v.cx+(mx-W/2)/v.s,wy=v.cy-(my-H/2)/v.s;v.s=Math.max(0.02,Math.min(5e4,v.s*k));v.cx=wx-(mx-W/2)/v.s;v.cy=wy+(my-H/2)/v.s;}
   else G.v3.zoom=Math.max(0.3,Math.min(4,G.v3.zoom*k));
 }
+// ∫ Area taps snap to a nearby zero, max, min or intersection, otherwise to a round grid value
+function snapAreaX(wx){
+  const v=G.v2,tol=16/v.s;let marks=G.marks&&G.marks.length?G.marks:null;
+  if(!marks){try{marks=analyze(v.cx-W/2/v.s,v.cx+W/2/v.s,genv());}catch(e){marks=[];}}
+  let best=null,bd=tol;marks.forEach(m=>{const d=Math.abs(m.x-wx);if(d<bd){bd=d;best=m;}});
+  if(best)return Math.abs(best.x)<1e-12?0:best.x;
+  const d=12/v.s,p=Math.pow(10,Math.floor(Math.log10(d))),inc=[1,2,5,10].map(k=>k*p).find(k=>k>=d);
+  return +(Math.round(wx/inc)*inc).toPrecision(12);
+}
+function shadeFromInputs(a,b){
+  const E=genv();let row=G.shade&&G.shade.row!=null?G.shade.row:-1;if(row<0)for(let i=G.rows.length-1;i>=0;i--){const r=G.rows[i];if(r.on&&r.c&&r.c.kind==='2d'){row=i;break;}}
+  if(row<0||!G.rows[row]||!G.rows[row].c){toast('Add a 2D function first');return;}
+  const r=G.rows[row];let val;try{val=integrate(t=>{E.vars.x=t;return evalNum(r.c.f,E);},a,b);}catch(e){val=NaN;toast(e.message);}
+  G.shade={a,b,row,val};draw();
+}
 function tap(x,y){
   const now=Date.now();
   if(G.mode==='3d'){if(now-lastTap<320){G.v3.yaw=-0.75;G.v3.pitch=0.55;G.v3.zoom=1;draw();}}
   else if(G.mode==='2d'){
-    const v=G.v2,wx=v.cx+(x-W/2)/v.s,X=q=>(q-v.cx)*v.s+W/2,Y=q=>H/2-(q-v.cy)*v.s;
+    const v=G.v2;let wx=v.cx+(x-W/2)/v.s;const X=q=>(q-v.cx)*v.s+W/2,Y=q=>H/2-(q-v.cy)*v.s;
     if(G.shadeOn){
+      wx=snapAreaX(wx);
       if(!G.shade||G.shade.b!=null){
         const E=genv();let best=null,bd=Infinity;G.rows.forEach((r,i)=>{if(!r.on||!r.c||r.c.kind!=='2d')return;E.vars.x=wx;const yy=evalNum(r.c.f,E);const dd=Math.abs(Y(yy)-y);if(isFinite(dd)&&dd<bd){bd=dd;best=i;}});
         if(best==null){toast('Add a 2D function first');return;}G.shade={a:wx,b:null,row:best};
       }else{G.shade.b=wx;const r=G.rows[G.shade.row],E=genv();try{G.shade.val=integrate(t=>{E.vars.x=t;return evalNum(r.c.f,E);},G.shade.a,G.shade.b);}catch(e){G.shade.val=NaN;}}
-      draw();lastTap=now;return;
+      setMode(G.mode);draw();lastTap=now;return;
     }
     let best=null,bd=16;G.marks.forEach(m=>{const d=Math.hypot(X(m.x)-x,Y(m.y)-y);if(d<bd){bd=d;best=m;}});
     if(best){G.selMark=G.selMark===best?null:best;G.trace=null;}
