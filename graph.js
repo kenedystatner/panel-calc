@@ -405,7 +405,7 @@ function renderData(){
     const n=Math.min(d1.length,d2.length),xs=d1.slice(0,n),ys=d2.slice(0,n);
     let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);const mx=(x1-x0)*0.08||1,my=(y1-y0)*0.08||1;x0-=mx;x1+=mx;y0-=my;y1+=my;
     const{X,Y}=frame(x0,x1,y0,y1);const r=linreg(xs,ys);
-    ctx.strokeStyle=COLORS[1];ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(X(x0),Y(r.m*x0+r.b));ctx.lineTo(X(x1),Y(r.m*x1+r.b));ctx.stroke();
+    ctx.save();ctx.beginPath();ctx.rect(pad.l,pad.t,pw,ph);ctx.clip();ctx.strokeStyle=COLORS[1];ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(X(x0),Y(r.m*x0+r.b));ctx.lineTo(X(x1),Y(r.m*x1+r.b));ctx.stroke();ctx.restore();
     ctx.fillStyle=COLORS[0];xs.forEach((x,i)=>{ctx.beginPath();ctx.arc(X(x),Y(ys[i]),4,0,7);ctx.fill();});
     $('#ghint').textContent=`y = ${fmtNum(+r.m.toPrecision(5))}·x ${r.b<0?'−':'+'} ${fmtNum(+Math.abs(r.b).toPrecision(5))}   r = ${fmtNum(+r.r.toPrecision(4))}   r² = ${fmtNum(+(r.r*r.r).toPrecision(4))}   n = ${n}`;return;
   }

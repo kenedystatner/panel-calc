@@ -291,8 +291,12 @@ html.dragscroll,html.dragscroll *{cursor:grabbing!important}
 .bnds .bnd{width:58px;height:30px;background:var(--bg);border:1px solid var(--line);border-radius:7px;color:var(--text);font:13px var(--mono);padding:0 6px;outline:0}
 .bnds .bnd:focus{border-color:var(--accent)}
 /* stoichiometry: bigger, easier-to-tap mass fields */
-table.tt td{padding:6px 6px}
-table.tt input{min-width:76px;height:36px;font-size:14px;padding:4px 8px}
+table.tt td{padding:6px 4px}
+table.tt th{padding:4px}
+table.tt input{min-width:58px;max-width:90px;height:36px;font-size:14px;padding:4px 6px}
+.tbody .ttwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table.tt input:disabled{opacity:.35}
 /* Vars list: keep numbers like 2×10¹ on one line */
 .vlist .vi span{word-break:normal;overflow-wrap:anywhere;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* full-width text boxes in the Tools panel (e.g. the reaction to balance) */
+.tbody > .tin{display:block;width:100%;box-sizing:border-box}

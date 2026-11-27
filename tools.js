@@ -136,7 +136,7 @@ function tChem(){
 function stoich(box){
   box.innerHTML='';if(!lastBal)return;const b=lastBal;
   box.append(el('h4',{},'Stoichiometry'),el('div',{class:'muted'},'Enter grams of one or more reactants — the limiting reagent and theoretical yields follow.'));
-  const t=el('table',{class:'tt'});t.append(el('tr',{},el('th',{},'Species'),el('th',{},'ν'),el('th',{},'g/mol'),el('th',{},'mass g'),el('th',{},'mol'),el('th',{},'yield g')));
+  const t=el('table',{class:'tt'});t.append(el('tr',{},el('th',{},'Species'),el('th',{},'ν'),el('th',{},'g/mol'),el('th',{},'mass g'),el('th',{},'mol'),el('th',{title:'Grams made (products) or used up (reactants, shown with −)'},'yield g')));
   const M=b.species.map(molar),ins=[],molC=[],yC=[];
   b.species.forEach((s,i)=>{
     const ip=el('input',{inputmode:'decimal',placeholder:i<b.nR?'g':''});if(i>=b.nR)ip.disabled=true;ins.push(ip);
@@ -149,7 +149,7 @@ function stoich(box){
     let xi=Infinity,lim=-1;
     ins.forEach((ip,i)=>{if(i>=b.nR)return;const g=parseFloat(ip.value);if(isFinite(g)&&g>0){const mol=g/M[i];molC[i].textContent=nf(mol);const x=mol/b.coef[i];if(x<xi){xi=x;lim=i;}}else molC[i].textContent='—';});
     if(lim<0){res.textContent='—';yC.forEach(c=>c.textContent='—');return;}
-    b.species.forEach((s,i)=>{const mol=xi*b.coef[i];if(i>=b.nR){molC[i].textContent=nf(mol);yC[i].textContent=nf(mol*M[i]);}else yC[i].textContent=nf(mol*M[i])+' used';});
+    b.species.forEach((s,i)=>{const mol=xi*b.coef[i];if(i>=b.nR){molC[i].textContent=nf(mol);yC[i].textContent=nf(mol*M[i]);}else yC[i].textContent='−'+nf(mol*M[i]);});
     res.innerHTML=`Limiting reagent: <b>${esc(subs(b.species[lim]))}</b> · reaction extent ξ = ${nf(xi)} mol`;
   }
   box.append(el('div',{style:'overflow-x:auto'},t),res);
