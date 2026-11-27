@@ -55,7 +55,7 @@ function evaluate(){
     if(typeof v==='number'&&Number.isNaN(v)&&!state.cplx&&/sqrt|√|\^|ln|log|asin|acos/.test(s))note='Not a real number. To get complex answers like 2i, turn on complex numbers in ⚙ Settings.';
     state.hist.push({q:s,v:ser(v),a:ast.k==='asg'?ast.n:null,sf,note,sfa:state.sig==='auto'&&sf?sf:0});
     let trimmed=false;if(state.hist.length>200){state.hist.shift();trimmed=true;}
-    inp.value='';preview();renderHist(trimmed?'trim':true);wsSave(true);
+    inp.value='';cpos=null;preview();renderHist(trimmed?'trim':true);wsSave(true);
     if(getComputedStyle(histEl).display==='none'){prev.textContent=s+'  =  '+fmt(v,sf);}
     if(ast.k==='asg'){graphDirty();renderTools();}
   }catch(e){prev.textContent=e.message;prev.classList.add('err');}
@@ -107,18 +107,31 @@ function histMenu(anchor,h,v){
 }
 $('#clrHist').onclick=()=>{state.hist=[];renderHist();wsSave();};
 
-/* ---------- editing ---------- */
+/* ---------- editing ----------
+   The app keeps its own cursor position for the expression box: iPad Safari ignores
+   setSelectionRange() on a text box that isn't focused, so we can't rely on the DOM selection. */
+let cpos=null; // null = end of the expression
+const focused=el=>document.activeElement===el;
+function getSel(el){
+  if(el===inp&&!focused(inp)){const p=cpos==null?inp.value.length:Math.min(cpos,inp.value.length);return[p,p];}
+  const s=el.selectionStart??el.value.length;return[s,el.selectionEnd??s];
+}
+function setSel(el,p){
+  if(el===inp)cpos=p>=inp.value.length?null:p;
+  try{el.setSelectionRange(p,p);}catch(_){}
+}
+function resetCaret(){cpos=null;placeCaret();}
 function setField(el){field=el;}
 function insert(txt){
-  const el=kf();const s=el.selectionStart??el.value.length,e=el.selectionEnd??s;
+  const el=kf();const[s,e]=getSel(el);
   const sel=el.value.slice(s,e),k=txt.indexOf('|');let t,caret;
   if(k>=0){t=txt.slice(0,k)+sel+txt.slice(k+1);caret=sel?s+t.length:s+k;}else{t=txt;caret=s+t.length;}
   el.value=el.value.slice(0,s)+t+el.value.slice(e);
-  try{el.setSelectionRange(caret,caret);}catch(_){}
+  setSel(el,caret);
   el.dispatchEvent(new Event('input',{bubbles:true}));placeCaret();
 }
 function backspace(){
-  const el=kf();let s=el.selectionStart??el.value.length,e=el.selectionEnd??s;const v=el.value;
+  const el=kf();let[s,e]=getSel(el);const v=el.value;
   if(s!==e){el.value=v.slice(0,s)+v.slice(e);}
   else if(s>0){
     const before=v.slice(0,s);const m=before.match(/[A-Za-z_]+\($/)||before.match(/\[[^\]]*\]$/);let n=m?m[0].length:1;
@@ -128,13 +141,13 @@ function backspace(){
     else if(before.endsWith('[')&&after.startsWith(']'))after=after.slice(1);
     el.value=before.slice(0,s-n)+after;s-=n;
   }
-  try{el.setSelectionRange(s,s);}catch(_){}
+  setSel(el,s);
   el.dispatchEvent(new Event('input',{bubbles:true}));placeCaret();
 }
-function moveCaret(d){const el=kf();let s=el.selectionStart??el.value.length;s=Math.max(0,Math.min(el.value.length,s+d));try{el.setSelectionRange(s,s);}catch(_){}placeCaret();}
+function moveCaret(d){const el=kf();let[s]=getSel(el);s=Math.max(0,Math.min(el.value.length,s+d));setSel(el,s);placeCaret();}
 function insideMM(t,pos){const i=t.lastIndexOf('mm(',pos-1);if(i<0)return false;let d=1;for(let j=i+3;j<pos;j++){if(t[j]==='(')d++;else if(t[j]===')'){d--;if(!d)return false;}}return true;}
-function element(sym){const el=kf(),t=el.value,s=el.selectionStart??t.length;if(insideMM(t,s)||el!==inp&&el.dataset.chem)insert(sym);else insert('mm('+sym+'|)');}
-function prefixKey(ex){const el=kf(),t=el.value,s=el.selectionStart??t.length,pc=t[s-1];insert(pc&&/[0-9.]/.test(pc)?'E'+ex:'1E'+ex);}
+function element(sym){const el=kf(),t=el.value,[s]=getSel(el);if(insideMM(t,s)||el!==inp&&el.dataset.chem)insert(sym);else insert('mm('+sym+'|)');}
+function prefixKey(ex){const el=kf(),t=el.value,[s]=getSel(el),pc=t[s-1];insert(pc&&/[0-9.]/.test(pc)?'E'+ex:'1E'+ex);}
 
 /* ---------- keypads: [label, insert | @action, class, sublabel] ---------- */
 const PADS={
@@ -196,7 +209,7 @@ function buildPad(el,def){
 }
 function setPad(k,save=true){const vis=visiblePads();curPad=PADS[k]&&vis.includes(k)?k:(vis[0]||'sci');buildTabs();buildPad($('#subj'),PADS[curPad]);if(save&&typeof profSet==='function')profSet({pad:curPad});}
 function unitKey(u){
-  const el=kf(),t=el.value,s=el.selectionStart??t.length,o=t.lastIndexOf('[',s-1),c=t.lastIndexOf(']',s-1);
+  const el=kf(),t=el.value,[s]=getSel(el),o=t.lastIndexOf('[',s-1),c=t.lastIndexOf(']',s-1);
   if(o>c&&o>=0)insert(u.slice(1,-1));else insert(u);
 }
 function doKey(ins){
@@ -204,7 +217,7 @@ function doKey(ins){
   if(ins[0]!=='@'){insert(ins);return;}
   const[a,arg]=ins.slice(1).split(' ');
   if(a==='eq'){if(kf()===inp)evaluate();else{const f=kf();f.dispatchEvent(new Event('change',{bubbles:true}));f.blur();field=inp;}}
-  else if(a==='ac'){const f=kf();f.value='';f.dispatchEvent(new Event('input',{bubbles:true}));}
+  else if(a==='ac'){const f=kf();f.value='';if(f===inp)cpos=null;f.dispatchEvent(new Event('input',{bubbles:true}));}
   else if(a==='bs')backspace();
   else if(a==='plot')plotFromCalc();
   else if(a==='el')element(arg);
@@ -231,12 +244,13 @@ function buildTabs(){
 }
 function buildNavs(){
   const n=$('#navs');n.innerHTML='';
-  [['◀','@left','Move cursor left'],['▶','@right','Move cursor right']].forEach(([l,i,a])=>{const b=document.createElement('button');b.className='nav';b.textContent=l;b.dataset.ins=i;b.setAttribute('aria-label',a);n.append(b);});
   const abc=document.createElement('button');abc.className='nav abc';abc.textContent='ABC';abc.dataset.ins='@abc';abc.title='System keyboard (letters, Apple Pencil Scribble)';
   abc.onclick=()=>{const f=kf();f.inputMode='text';f.blur();setTimeout(()=>f.focus(),0);};n.append(abc);
 }
 attachKeys($('#subj'));attachKeys($('#core'));attachKeys($('#navs'));
 inp.addEventListener('input',preview);
+['select','keyup','pointerup','selectionchange'].forEach(t=>inp.addEventListener(t,()=>{if(focused(inp))cpos=inp.selectionStart>=inp.value.length?null:inp.selectionStart;}));
+document.addEventListener('selectionchange',()=>{if(focused(inp))cpos=inp.selectionStart>=inp.value.length?null:inp.selectionStart;});
 inp.addEventListener('blur',()=>{inp.inputMode='none';});
 document.addEventListener('focusin',e=>{const t=e.target;if(t===inp||(t.matches&&t.matches('[data-kp]')))field=t;});
 document.addEventListener('keydown',e=>{
@@ -244,15 +258,15 @@ document.addEventListener('keydown',e=>{
   if(!typing&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&$('#app').dataset.vis&&!$('.panel[data-p=calc]').classList.contains('off')&&!document.getElementById('sheet')){
     let used=true;setField(inp);
     if(e.key==='Enter'||e.key==='=')evaluate();else if(e.key==='Backspace')backspace();else if(e.key==='ArrowLeft')moveCaret(-1);else if(e.key==='ArrowRight')moveCaret(1);
-    else if(e.key==='Escape'){inp.value='';preview();placeCaret();}
+    else if(e.key==='Escape'){inp.value='';resetCaret();preview();}
     else if(e.key.length===1&&/[0-9A-Za-z.+\-*/^()\[\]{},!%_]/.test(e.key))insert(e.key==='*'?'×':e.key==='/'?'÷':e.key==='-'?'−':e.key);
     else used=false;
     if(used){e.preventDefault();return;}
   }
   if(document.activeElement===inp){
     if(e.key==='Enter'){e.preventDefault();evaluate();}
-    else if(e.key==='Escape'){inp.value='';preview();}
-    else if(e.key==='ArrowUp'&&!inp.value&&state.hist.length){e.preventDefault();inp.value=state.hist[state.hist.length-1].q;preview();}
+    else if(e.key==='Escape'){inp.value='';cpos=null;preview();}
+    else if(e.key==='ArrowUp'&&!inp.value&&state.hist.length){e.preventDefault();inp.value=state.hist[state.hist.length-1].q;cpos=null;preview();}
   }else if(e.key==='Enter'&&document.activeElement&&document.activeElement.matches('[data-kp]'))document.activeElement.blur();
 });
 /* drag & drop from other apps: dropped text goes in at the caret; dropped numbers into Data go to lists */
@@ -299,7 +313,7 @@ function wsLoad(id){
   state.ans=d.ans!=null?des(d.ans):0;const dd=objOf(d.data);state.data={};['L1','L2','L3','L4'].forEach(k=>state.data[k]=arrOf(dd[k]).map(Number).filter(Number.isFinite));
   if(typeof G!=='undefined')graphLoad(d.rows,d.sl);
   $('#wsName').textContent=(WS.list.find(w=>w.id===id)||{}).name||'Worksheet';
-  inp.value='';preview();renderHist();if(typeof renderTools==='function')renderTools();
+  inp.value='';cpos=null;preview();renderHist();if(typeof renderTools==='function')renderTools();
   store.set('wscur',id);
 }
 $('#wsBtn').onclick=()=>openPop($('#wsBtn'),function build(el){
@@ -337,7 +351,7 @@ function placeCaret(){
   if(!caretEl)return;
   if(document.activeElement===inp||kf()!==inp||inp.offsetParent===null){caretEl.style.display='none';return;}
   const cs=getComputedStyle(inp);mctx.font=cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;
-  const v=inp.value,s=inp.selectionStart??v.length,cw=inp.clientWidth;
+  const v=inp.value,s=getSel(inp)[0],cw=inp.clientWidth;
   const tw=mctx.measureText(v).width,pre=mctx.measureText(v.slice(0,s)).width;
   let x;
   if(tw<=cw)x=cw-tw+pre;
@@ -470,3 +484,17 @@ $('#importFile').addEventListener('change',e=>{
     WS.list.push(w);store.set('ws_'+w.id,d.worksheet);store.set('wslist',WS.list);wsLoad(w.id);toast('Imported '+w.name);
   }).catch(()=>toast('Couldn\'t read that file'));
 });
+
+/* ---------- tap anywhere in the expression to move the cursor there ---------- */
+function indexAtX(clientX){
+  const r=inp.getBoundingClientRect(),cs=getComputedStyle(inp);mctx.font=cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;
+  const v=inp.value,cw=inp.clientWidth,tw=mctx.measureText(v).width,x=clientX-r.left-(parseFloat(cs.paddingLeft)||0);
+  const start=tw<=cw?cw-tw:-inp.scrollLeft;let best=v.length,bd=Infinity;
+  for(let i=0;i<=v.length;i++){const d=Math.abs(start+mctx.measureText(v.slice(0,i)).width-x);if(d<bd){bd=d;best=i;}}
+  return best;
+}
+function tapPlace(clientX){setField(inp);setSel(inp,indexAtX(clientX));placeCaret();}
+// touch / Apple Pencil: place the cursor without focusing (no iPad keyboard or toolbar).
+// After ABC (box focused for typing or Scribble), taps behave normally.
+inp.addEventListener('touchstart',e=>{if(focused(inp)||e.touches.length!==1)return;e.preventDefault();tapPlace(e.touches[0].clientX);},{passive:false});
+inp.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||focused(inp))return;e.preventDefault();tapPlace(e.clientX);});
