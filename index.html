@@ -31,8 +31,8 @@
         <div class="hist" id="hist"></div>
         <div class="inrow">
           <div class="pm" id="pm"></div>
-          <input id="inp" inputmode="none" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="0">
-          <div class="prev" id="prev"></div>
+          <div class="inwrap"><input id="inp" inputmode="none" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="0" aria-label="Expression"><span id="caret" aria-hidden="true"></span></div>
+          <div class="prev" id="prev" aria-live="polite"></div>
         </div>
       </div>
       <div class="tabs"><button class="grip" title="Drag onto another panel to swap">⠿</button><div class="tabscroll" id="tabs"></div><div class="navs" id="navs"></div></div>
@@ -54,7 +54,7 @@
       </div>
       <div class="flist" id="flist"></div>
       <div class="sliders" id="sliders"></div>
-      <div class="cwrap"><canvas id="cv"></canvas><div class="ghint" id="ghint"></div></div>
+      <div class="cwrap"><canvas id="cv" role="img" aria-label="Graph"></canvas><div class="ghint" id="ghint"></div></div>
     </section>
     <!-- TOOLS -->
     <section class="panel tools" data-p="tools">
@@ -63,7 +63,8 @@
     </section>
   </main>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
 <script src="core.js"></script>
 <script src="calc.js"></script>
 <script src="graph.js"></script>

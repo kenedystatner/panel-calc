@@ -4,6 +4,7 @@
    ============================================================ */
 const TT={tab:store.get('ttab','vars')};
 const TABS=[['vars','Vars'],['data','Data'],['elem','Elements'],['chem','Chem'],['loan','Loan'],['cash','Cash flow'],['scratch','Scratch']];
+if(!TABS.some(t=>t[0]===TT.tab))TT.tab='vars';
 const tb=$('#tbody');
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const k in props){if(k==='class')e.className=props[k];else if(k==='style')e.style.cssText=props[k];else if(k.startsWith('on'))e[k]=props[k];else if(k==='html')e.innerHTML=props[k];else e.setAttribute(k,props[k]);}kids.flat().forEach(c=>e.append(c instanceof Node?c:document.createTextNode(c)));return e;};
 const fldIn=(label,id,val,ph)=>el('div',{class:'fld'},el('label',{},label),el('input',{id,value:val??'',placeholder:ph||'','data-kp':'1',inputmode:'decimal',autocomplete:'off'}));
@@ -104,7 +105,7 @@ function tElem(){
 let lastBal=null;
 function tChem(){
   tb.append(el('h4',{},'Balance a reaction'));
-  const ri=el('input',{class:'tin',value:store.get('rxn','C3H8 + O2 -> CO2 + H2O'),autocapitalize:'off',autocorrect:'off',spellcheck:'false'});
+  const ri=el('input',{class:'tin',value:typeof store.get('rxn')==='string'?store.get('rxn'):'C3H8 + O2 -> CO2 + H2O',autocapitalize:'off',autocorrect:'off',spellcheck:'false'});
   const out=el('div',{class:'out'}),st=el('div');
   const go=()=>{store.set('rxn',ri.value);try{lastBal=balance(ri.value);out.classList.remove('err');out.innerHTML='<b>'+esc(lastBal.text)+'</b>';stoich(st);}catch(e){lastBal=null;out.classList.add('err');out.textContent=e.message;st.innerHTML='';}};
   ri.onkeydown=e=>{if(e.key==='Enter')go();};
@@ -152,7 +153,7 @@ function stoich(box){
 
 /* ---------- Loan / amortization ---------- */
 function tLoan(){
-  const s=store.get('loan',{P:'300000',r:'6.5',y:'30',m:'12',x:'0'});
+  const s=Object.assign({P:'300000',r:'6.5',y:'30',m:'12',x:'0'},objOf(store.get('loan',{})));['P','r','y','m','x'].forEach(k=>s[k]=String(s[k]??''));
   tb.append(el('h4',{},'Loan'),fldIn('Principal','lP',s.P),fldIn('Annual rate %','lR',s.r),fldIn('Years','lY',s.y),fldIn('Payments / year','lM',s.m),fldIn('Extra / payment','lX',s.x));
   const out=el('div',{class:'out'}),cvs=el('canvas',{class:'timeline'}),tbl=el('div',{style:'max-height:340px;overflow:auto;margin-top:8px'});
   let csv='';
@@ -178,7 +179,7 @@ function tLoan(){
 
 /* ---------- Cash flow ---------- */
 function tCash(){
-  const s=store.get('cash',{r:'8',cf:[-1000,300,350,400,450]});
+  const s0=objOf(store.get('cash',{}));const s={r:String(s0.r??'8'),cf:arrOf(s0.cf).map(Number).filter(Number.isFinite)};if(!s.cf.length)s.cf=[-1000,300,350,400,450];
   tb.append(el('h4',{},'Cash flows'),fldIn('Discount rate %','cR',s.r));
   const list=el('div'),out=el('div',{class:'out'}),cvs=el('canvas',{class:'timeline'});
   let cf=s.cf.slice();

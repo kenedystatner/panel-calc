@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION='0.6 · Nov 27 2026';
+const APP_VERSION='0.7 · Nov 27 2026';
 /* ============================================================
    Panel layout: per-window-size profiles, panel swapping, init
    ============================================================ */
@@ -8,7 +8,9 @@ const PANELS=['calc','graph','tools'],PNAME={calc:'Calculator',graph:'Graph',too
 let profKey='split-row';
 const panelEl=n=>document.querySelector(`.panel[data-p=${n}]`);
 function defaultProf(key){return{order:['calc','graph','tools'],hidden:key.startsWith('split')?{tools:true}:{},pad:'sci',flip:false,hist:!key.startsWith('compact'),view:'calc'};}
-function getProf(){const p=Object.assign(defaultProf(profKey),store.get('prof_'+profKey,{}));p.hidden=Object.assign({},p.hidden);return p;}
+function getProf(){const d=defaultProf(profKey),s=objOf(store.get('prof_'+profKey,{}));const p=Object.assign({},d,s);
+  if(!Array.isArray(p.order)||p.order.length!==3||!PANELS.every(x=>p.order.includes(x)))p.order=d.order;
+  p.hidden=Object.assign({},objOf(p.hidden));if(!PADS[p.pad])p.pad='sci';if(!PANELS.includes(p.view))p.view='calc';p.flip=p.flip===true;p.hist=p.hist!==false;return p;}
 function profSet(patch){store.set('prof_'+profKey,Object.assign(getProf(),patch));applyProf();}
 const maxPanels=()=>app.dataset.layout==='split'&&(app.dataset.dir==='col'||window.innerWidth<1000)?2:3;
 function visPanels(){const p=getProf();let v=p.order.filter(x=>!p.hidden[x]);if(!v.length)v=['calc'];
@@ -29,7 +31,7 @@ function applyProf(){
   $('#flipBtn').classList.toggle('on',p.flip);
   $$('#flist input').forEach(i=>i.inputMode=split?'none':'text');
   if((vis.includes('tools')||p.view==='tools')&&!tb.childElementCount)renderTools(true);
-  requestAnimationFrame(sizeCanvas);
+  requestAnimationFrame(()=>{sizeCanvas();placeCaret();});
 }
 $$('#viewseg button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;if(app.dataset.layout==='split')togglePanel(v,!visPanels().includes(v));else setView(v);});
 $('#flipBtn').onclick=()=>profSet({flip:!getProf().flip});
@@ -51,7 +53,7 @@ if(window.ResizeObserver)new ResizeObserver(()=>{const k=profKey;const w=window.
 /* settings → layout section */
 function layoutSettings(el){
   const p=getProf();
-  el.append(h5('Layout · '+(SIZE_LABEL[profKey]||profKey)));
+  el.append(h5('Layout · '+(SIZE_LABEL[profKey]||profKey)+' · '+innerWidth+'×'+innerHeight));
   const note=document.createElement('div');note.style.cssText='padding:0 8px 6px;color:var(--dim);font-size:11px';
   note.textContent='Every window size remembers its own layout. In large windows, drag a ⠿ handle onto another panel to swap them.';el.append(note);
   const split=app.dataset.layout==='split';
@@ -68,6 +70,7 @@ function layoutSettings(el){
   el.append(mi('Reset layout for this size',()=>{store.del('prof_'+profKey);applyProf();closePop();}));
   el.append(h5('About'));
   const v=document.createElement('div');v.style.cssText='padding:0 8px 4px;color:var(--dim);font-size:11px';v.textContent='Panel Calc v'+APP_VERSION;el.append(v);
+  el.append(mi('Help & support',()=>{closePop();window.open('support.html','_blank');}),mi('Privacy policy',()=>{closePop();window.open('privacy.html','_blank');}));
   el.append(mi('Copy info for a bug report',()=>{copyText(['Panel Calc v'+APP_VERSION,navigator.userAgent,'window '+innerWidth+'×'+innerHeight+' ('+profKey+')','screen '+screen.width+'×'+screen.height,'standalone: '+(navigator.standalone||matchMedia('(display-mode: standalone)').matches)].join('\n'));closePop();}));
 }
 

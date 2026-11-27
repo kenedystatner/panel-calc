@@ -1,6 +1,5 @@
 import os,shutil,json,io
 from PIL import Image,ImageDraw
-import sys
 SRC=os.path.dirname(os.path.abspath(__file__));OUT=os.path.join(SRC,'dist','calc')
 shutil.rmtree(OUT,ignore_errors=True);os.makedirs(OUT)
 def icon(sz):
@@ -20,13 +19,18 @@ open(f'{OUT}/index.html','w').write(html)
 json.dump({"name":"Panel Calc","short_name":"Panel Calc","start_url":"./","scope":"./","display":"standalone","background_color":"#121417","theme_color":"#121417",
   "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]},open(f'{OUT}/manifest.webmanifest','w'),indent=1)
 ver=[l for l in open(f'{SRC}/layout.js') if 'APP_VERSION=' in l][0].split("'")[1]
-open(f'{OUT}/sw.js','w').write("""// Panel Calc offline cache — network first, falls back to the saved copy when offline
+for extra in ['privacy.html','support.html']:
+    shutil.copy(f'{SRC}/{extra}',f'{OUT}/{extra}')
+open(f'{OUT}/sw.js','w').write("""// Panel Calc offline cache
 const CACHE='panel-calc-%s';
-const FILES=['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const FILES=['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','privacy.html','support.html'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim()));});
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;
-  e.respondWith(fetch(e.request).then(r=>{const copy=r.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));return r;}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('index.html'))));});
+// serve the saved copy instantly, refresh it in the background (new versions show on the next launch)
+self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
+  e.respondWith(caches.open(CACHE).then(c=>c.match(e.request,{ignoreSearch:true}).then(hit=>{
+    const net=fetch(e.request).then(r=>{if(r&&r.ok)c.put(e.request,r.clone());return r;}).catch(()=>hit||c.match('index.html'));
+    if(hit){e.waitUntil(net.catch(()=>{}));return hit;}return net;})));});
 """ % ver.replace(' ','').replace('·','-'))
 open(f'{OUT}/README.txt','w').write("""PANEL CALC — testing build v%s
 

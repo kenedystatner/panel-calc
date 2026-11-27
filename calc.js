@@ -39,7 +39,7 @@ function copyText(t){
 function fixSrc(s){return(/^[+*/^×÷!%]/.test(s)&&state.hist.length)?'ans'+s:s;}
 function currentSig(ast){return state.sig==='auto'?sigOf(ast):(+state.sig||0);}
 function preview(){
-  const s=inp.value.trim();prev.classList.remove('err');
+  placeCaret();const s=inp.value.trim();prev.classList.remove('err');
   if(!s){prev.textContent='';pmEl.innerHTML='';return;}
   let ast;try{ast=parse(fixSrc(s));pmEl.innerHTML=pp(ast);}catch(e){pmEl.innerHTML='';prev.textContent='';return;}
   try{const v=compile(ast)(env());prev.textContent=(ast.k==='asg'?ast.n+' = ':'= ')+fmt(v,currentSig(ast));}catch(e){prev.textContent='';}
@@ -51,9 +51,11 @@ function evaluate(){
     if(ast.k==='asg'){state.vars[ast.n]=v;}
     state.ans=v;
     const sf=currentSig(ast);
-    state.hist.push({q:s,v:ser(v),a:ast.k==='asg'?ast.n:null,sf,note:noteFor(ast,E),sfa:state.sig==='auto'&&sf?sf:0});
-    if(state.hist.length>200)state.hist.shift();
-    inp.value='';preview();renderHist();wsSave(true);
+    let note=noteFor(ast,E);
+    if(typeof v==='number'&&Number.isNaN(v)&&!state.cplx&&/sqrt|√|\^|ln|log|asin|acos/.test(s))note='Not a real number. To get complex answers like 2i, turn on complex numbers in ⚙ Settings.';
+    state.hist.push({q:s,v:ser(v),a:ast.k==='asg'?ast.n:null,sf,note,sfa:state.sig==='auto'&&sf?sf:0});
+    let trimmed=false;if(state.hist.length>200){state.hist.shift();trimmed=true;}
+    inp.value='';preview();renderHist(trimmed?'trim':true);wsSave(true);
     if(getComputedStyle(histEl).display==='none'){prev.textContent=s+'  =  '+fmt(v,sf);}
     if(ast.k==='asg'){graphDirty();renderTools();}
   }catch(e){prev.textContent=e.message;prev.classList.add('err');}
@@ -66,9 +68,14 @@ function resultNode(v,sf){
   }else d.textContent=fmt(v,sf);
   return d;
 }
-function renderHist(){
+function renderHist(appendOnly){
+  if(appendOnly==='trim'&&histEl.children.length===state.hist.length){histEl.firstElementChild.remove();histItem(state.hist[state.hist.length-1]);histEl.scrollTop=histEl.scrollHeight;return;}
+  if(appendOnly===true&&histEl.children.length===state.hist.length-1){histItem(state.hist[state.hist.length-1],state.hist.length-1);histEl.scrollTop=histEl.scrollHeight;return;}
   histEl.innerHTML='';
-  state.hist.forEach((h,idx)=>{
+  state.hist.forEach(histItem);
+  histEl.scrollTop=histEl.scrollHeight;
+}
+function histItem(h,idx){{
     const v=des(h.v),d=document.createElement('div');d.className='hitem';
     const q=document.createElement('div');q.className='q';q.textContent=h.q;q.title='Tap to reuse the expression';q.onclick=()=>{setField(inp);insert(h.q);};
     const row=document.createElement('div');row.className='row';
@@ -78,14 +85,13 @@ function renderHist(){
     if(h.sfa){const s=document.createElement('small');s.style.cssText='font-size:10px;color:var(--dim);margin-left:6px';s.textContent=h.sfa+' s.f.';a.append(s);}
     a.onclick=()=>insert(raw(v));
     a.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',plainText(fmt(v,h.sf)));e.dataTransfer.effectAllowed='copy';});
-    more.onclick=()=>histMenu(more,h,v,idx);
+    more.onclick=()=>histMenu(more,h,v);
     row.append(more,a);d.append(q,row);
     if(h.note){const n=document.createElement('div');n.className='note';n.textContent=h.note;d.append(n);}
     histEl.append(d);
-  });
-  histEl.scrollTop=histEl.scrollHeight;
+  }
 }
-function histMenu(anchor,h,v,idx){
+function histMenu(anchor,h,v){
   openPop(anchor,el=>{
     const res=fmt(v,h.sf);
     el.append(
@@ -96,7 +102,7 @@ function histMenu(anchor,h,v,idx){
       mi('Expression = result',()=>{copyText(h.q+' = '+plainText(res));closePop();}),
       mi('LaTeX',()=>{try{copyText(tex(parse(fixSrc(h.q)))+' = '+texVal(res));}catch(e){toast(e.message);}closePop();}),
       mi('Excel formula',()=>{try{copyText('='+xl(parse(fixSrc(h.q))));}catch(e){toast(e.message);}closePop();}),
-      mi('Delete from history',()=>{state.hist.splice(idx,1);renderHist();wsSave();closePop();},'danger'));
+      mi('Delete from history',()=>{const i=state.hist.indexOf(h);if(i>=0)state.hist.splice(i,1);renderHist();wsSave();closePop();},'danger'));
   });
 }
 $('#clrHist').onclick=()=>{state.hist=[];renderHist();wsSave();};
@@ -109,7 +115,7 @@ function insert(txt){
   if(k>=0){t=txt.slice(0,k)+sel+txt.slice(k+1);caret=sel?s+t.length:s+k;}else{t=txt;caret=s+t.length;}
   el.value=el.value.slice(0,s)+t+el.value.slice(e);
   try{el.setSelectionRange(caret,caret);}catch(_){}
-  el.dispatchEvent(new Event('input',{bubbles:true}));
+  el.dispatchEvent(new Event('input',{bubbles:true}));placeCaret();
 }
 function backspace(){
   const el=kf();let s=el.selectionStart??el.value.length,e=el.selectionEnd??s;const v=el.value;
@@ -123,9 +129,9 @@ function backspace(){
     el.value=before.slice(0,s-n)+after;s-=n;
   }
   try{el.setSelectionRange(s,s);}catch(_){}
-  el.dispatchEvent(new Event('input',{bubbles:true}));
+  el.dispatchEvent(new Event('input',{bubbles:true}));placeCaret();
 }
-function moveCaret(d){const el=kf();let s=el.selectionStart??el.value.length;s=Math.max(0,Math.min(el.value.length,s+d));try{el.setSelectionRange(s,s);}catch(_){}}
+function moveCaret(d){const el=kf();let s=el.selectionStart??el.value.length;s=Math.max(0,Math.min(el.value.length,s+d));try{el.setSelectionRange(s,s);}catch(_){}placeCaret();}
 function insideMM(t,pos){const i=t.lastIndexOf('mm(',pos-1);if(i<0)return false;let d=1;for(let j=i+3;j<pos;j++){if(t[j]==='(')d++;else if(t[j]===')'){d--;if(!d)return false;}}return true;}
 function element(sym){const el=kf(),t=el.value,s=el.selectionStart??t.length;if(insideMM(t,s)||el!==inp&&el.dataset.chem)insert(sym);else insert('mm('+sym+'|)');}
 function prefixKey(ex){const el=kf(),t=el.value,s=el.selectionStart??t.length,pc=t[s-1];insert(pc&&/[0-9.]/.test(pc)?'E'+ex:'1E'+ex);}
@@ -177,16 +183,18 @@ const CORE={cols:5,rows:[
   [['1','1','num'],['2','2','num'],['3','3','num'],['−','−','op'],['x','x','fn']],
   [['0','0','num'],['.','.','num'],['ᴇ','E','op','×10ⁿ'],['+','+','op'],['=','@eq','eq']]]};
 let curPad=null;
+const ARIA={'⌫':'Delete','AC':'Clear','◀':'Move cursor left','▶':'Move cursor right','÷':'Divide','×':'Multiply','−':'Minus','+':'Plus','=':'Equals','xʸ':'Power','x²':'Squared','x⁻¹':'Reciprocal','√':'Square root','ⁿ√x':'Nth root','|x|':'Absolute value','ᴇ':'Times ten to the power','π':'Pi','n!':'Factorial','sin⁻¹':'Inverse sine','cos⁻¹':'Inverse cosine','tan⁻¹':'Inverse tangent','eˣ':'e to the power','10ˣ':'Ten to the power','∫':'Integral','d/dx':'Derivative','Σx':'Sum','Σ':'Sum','∠':'Angle (polar)','{ }':'List','[[ ]]':'Matrix','A⁻¹':'Matrix inverse','Aᵀ':'Transpose','‖v‖':'Vector length','R∥R':'Parallel resistance','→ unit':'Convert to unit','[ ]':'Custom unit','·':'Hydrate dot','M( )':'Molar mass'};
 function buildPad(el,def){
   el.innerHTML='';el.style.gridTemplateColumns=`repeat(${def.cols},1fr)`;el.style.gridTemplateRows=`repeat(${def.rows.length},minmax(${el.id==='core'?34:30}px,1fr))`;
+  if(def.custom&&!def.rows.length){const d=document.createElement('div');d.className='padempty';d.textContent='This keyboard is empty. Tap ✎ in the tab bar to add keys.';el.style.gridTemplateRows='1fr';el.append(d);return;}
   def.rows.flat().forEach(([lab,ins,cls,sub])=>{
-    const b=document.createElement('button');b.className='key '+(cls||'');b.dataset.ins=ins;
+    const b=document.createElement('button');b.className='key '+(cls||'');b.dataset.ins=ins;b.setAttribute('aria-label',(ARIA[lab]||lab)+(sub&&!ARIA[lab]?' ('+sub+')':''));
     const l=document.createElement('span');l.className='l';l.textContent=lab;b.append(l);
     if(sub){const s=document.createElement('span');s.className='s';s.textContent=sub;b.append(s);}
     el.append(b);
   });
 }
-function setPad(k,save=true){curPad=PADS[k]?k:'sci';buildTabs();buildPad($('#subj'),PADS[curPad]);if(save&&typeof profSet==='function')profSet({pad:curPad});}
+function setPad(k,save=true){const vis=visiblePads();curPad=PADS[k]&&vis.includes(k)?k:(vis[0]||'sci');buildTabs();buildPad($('#subj'),PADS[curPad]);if(save&&typeof profSet==='function')profSet({pad:curPad});}
 function unitKey(u){
   const el=kf(),t=el.value,s=el.selectionStart??t.length,o=t.lastIndexOf('[',s-1),c=t.lastIndexOf(']',s-1);
   if(o>c&&o>=0)insert(u.slice(1,-1));else insert(u);
@@ -217,12 +225,13 @@ function attachKeys(container){
 }
 function buildTabs(){
   const t=$('#tabs');t.innerHTML='';
-  Object.entries(PADS).forEach(([k,d])=>{const b=document.createElement('button');b.className='t'+(curPad===k?' on':'');b.textContent=d.name;b.onclick=()=>setPad(k);t.append(b);});
+  visiblePads().forEach(k=>{const d=PADS[k];const b=document.createElement('button');b.className='t'+(curPad===k?' on':'');b.textContent=d.name;b.onclick=()=>setPad(k);t.append(b);});
+  const ed=document.createElement('button');ed.className='t edit';ed.textContent='✎';ed.title='Customize keyboards';ed.setAttribute('aria-label','Customize keyboards');ed.onclick=()=>openKbEditor();t.append(ed);
   const on=t.querySelector('.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 function buildNavs(){
   const n=$('#navs');n.innerHTML='';
-  [['◀','@left'],['▶','@right']].forEach(([l,i])=>{const b=document.createElement('button');b.className='nav';b.textContent=l;b.dataset.ins=i;n.append(b);});
+  [['◀','@left','Move cursor left'],['▶','@right','Move cursor right']].forEach(([l,i,a])=>{const b=document.createElement('button');b.className='nav';b.textContent=l;b.dataset.ins=i;b.setAttribute('aria-label',a);n.append(b);});
   const abc=document.createElement('button');abc.className='nav abc';abc.textContent='ABC';abc.dataset.ins='@abc';abc.title='System keyboard (letters, Apple Pencil Scribble)';
   abc.onclick=()=>{const f=kf();f.inputMode='text';f.blur();setTimeout(()=>f.focus(),0);};n.append(abc);
 }
@@ -231,6 +240,15 @@ inp.addEventListener('input',preview);
 inp.addEventListener('blur',()=>{inp.inputMode='none';});
 document.addEventListener('focusin',e=>{const t=e.target;if(t===inp||(t.matches&&t.matches('[data-kp]')))field=t;});
 document.addEventListener('keydown',e=>{
+  const ae=document.activeElement,typing=ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.isContentEditable);
+  if(!typing&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&$('#app').dataset.vis&&!$('.panel[data-p=calc]').classList.contains('off')&&!document.getElementById('sheet')){
+    let used=true;setField(inp);
+    if(e.key==='Enter'||e.key==='=')evaluate();else if(e.key==='Backspace')backspace();else if(e.key==='ArrowLeft')moveCaret(-1);else if(e.key==='ArrowRight')moveCaret(1);
+    else if(e.key==='Escape'){inp.value='';preview();placeCaret();}
+    else if(e.key.length===1&&/[0-9A-Za-z.+\-*/^()\[\]{},!%_]/.test(e.key))insert(e.key==='*'?'×':e.key==='/'?'÷':e.key==='-'?'−':e.key);
+    else used=false;
+    if(used){e.preventDefault();return;}
+  }
   if(document.activeElement===inp){
     if(e.key==='Enter'){e.preventDefault();evaluate();}
     else if(e.key==='Escape'){inp.value='';preview();}
@@ -261,7 +279,7 @@ $('#setBtn').onclick=()=>openPop($('#setBtn'),el=>{
 });
 
 /* ---------- worksheets ---------- */
-let WS={list:store.get('wslist',null),cur:store.get('wscur',null)};
+let WS={list:arrOf(store.get('wslist',null)).filter(w=>w&&typeof w.id==='string').map(w=>({id:w.id,name:typeof w.name==='string'&&w.name?w.name:'Worksheet'})),cur:store.get('wscur',null)};
 if(!WS.list||!WS.list.length){WS.list=[{id:'w'+Date.now(),name:'Worksheet 1'}];WS.cur=WS.list[0].id;}
 if(!WS.list.find(w=>w.id===WS.cur))WS.cur=WS.list[0].id;
 let wsTimer=null;
@@ -275,9 +293,10 @@ function wsSave(now){
 ['pagehide','beforeunload'].forEach(t=>window.addEventListener(t,()=>wsSave(true)));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')wsSave(true);});
 function wsLoad(id){
-  WS.cur=id;const d=store.get('ws_'+id,{})||{};
-  state.hist=d.hist||[];state.vars={};for(const k in(d.vars||{}))state.vars[k]=des(d.vars[k]);
-  state.ans=d.ans!=null?des(d.ans):0;state.data=Object.assign({L1:[],L2:[],L3:[],L4:[]},d.data||{});
+  WS.cur=id;const d=objOf(store.get('ws_'+id,{}));
+  state.hist=arrOf(d.hist).filter(h=>h&&typeof h.q==='string').map(h=>Object.assign({},h,{sf:typeof h.sf==='number'?h.sf:0,note:typeof h.note==='string'?h.note:null,a:typeof h.a==='string'?h.a:null}));
+  state.vars={};const dv=objOf(d.vars);for(const k in dv)if(/^[A-Za-z_\u0370-\u03FF][\w\u0370-\u03FF₀-₉]*$/.test(k))state.vars[k]=des(dv[k]);
+  state.ans=d.ans!=null?des(d.ans):0;const dd=objOf(d.data);state.data={};['L1','L2','L3','L4'].forEach(k=>state.data[k]=arrOf(dd[k]).map(Number).filter(Number.isFinite));
   if(typeof G!=='undefined')graphLoad(d.rows,d.sl);
   $('#wsName').textContent=(WS.list.find(w=>w.id===id)||{}).name||'Worksheet';
   inp.value='';preview();renderHist();if(typeof renderTools==='function')renderTools();
@@ -299,6 +318,7 @@ $('#wsBtn').onclick=()=>openPop($('#wsBtn'),function build(el){
     row.append(name,ren,del);el.append(row);
   });
   el.append(mi('+ New worksheet',()=>{wsSave(true);const w={id:'w'+Date.now(),name:'Worksheet '+(WS.list.length+1)};WS.list.push(w);store.set('wslist',WS.list);wsLoad(w.id);wsSave(true);closePop();}));
+  el.append(mi('Export as a file',()=>{closePop();exportWorksheet();}),mi('Import a file…',()=>{closePop();$('#importFile').click();}));
   el.append(mi('Duplicate this one',()=>{wsSave(true);const src=store.get('ws_'+WS.cur,{});const cur=WS.list.find(x=>x.id===WS.cur);const w={id:'w'+Date.now(),name:(cur?cur.name:'Worksheet')+' copy'};WS.list.push(w);store.set('ws_'+w.id,src);store.set('wslist',WS.list);wsLoad(w.id);closePop();}));
   const n=document.createElement('div');n.style.cssText='padding:6px 8px;color:var(--dim);font-size:11px';n.textContent='Each worksheet keeps its own history, variables, graphs and data — saved on this device.';el.append(n);
 });
@@ -310,3 +330,143 @@ function plotFromCalc(){
   if(app.dataset.layout==='single')setView('graph');
   else if(!visPanels().includes('graph'))togglePanel('graph',true);
 }
+
+/* ---------- visible caret (shown when the expression box isn't focused) ---------- */
+const caretEl=$('#caret');const mctx=document.createElement('canvas').getContext('2d');
+function placeCaret(){
+  if(!caretEl)return;
+  if(document.activeElement===inp||kf()!==inp||inp.offsetParent===null){caretEl.style.display='none';return;}
+  const cs=getComputedStyle(inp);mctx.font=cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;
+  const v=inp.value,s=inp.selectionStart??v.length,cw=inp.clientWidth;
+  const tw=mctx.measureText(v).width,pre=mctx.measureText(v.slice(0,s)).width;
+  let x;
+  if(tw<=cw)x=cw-tw+pre;
+  else{const want=Math.min(Math.max(inp.scrollLeft,pre-cw+8),Math.max(0,pre-8));inp.scrollLeft=want;x=pre-inp.scrollLeft;}
+  caretEl.style.left=Math.max(0,Math.min(cw-2,x))+'px';caretEl.style.height=Math.round(parseFloat(cs.fontSize)*1.08)+'px';caretEl.style.display='block';
+  caretEl.style.animation='none';void caretEl.offsetWidth;caretEl.style.animation='';
+}
+inp.addEventListener('focus',placeCaret);inp.addEventListener('blur',()=>setTimeout(placeCaret,0));
+window.addEventListener('resize',()=>requestAnimationFrame(placeCaret));
+
+/* ---------- custom keyboards ---------- */
+const BUILTIN_PADS=Object.keys(PADS);
+let KB=loadKB();
+function loadKB(){
+  const s=objOf(store.get('kbd',{})),custom={};
+  for(const[id,cc]of Object.entries(objOf(s.custom))){
+    if(!/^my\d+$/.test(id)||!cc||typeof cc!=='object')continue;
+    const keys=arrOf(cc.keys).filter(k=>Array.isArray(k)&&typeof k[0]==='string'&&typeof k[1]==='string'&&k[0]&&k[1]).slice(0,36)
+      .map(k=>[k[0].slice(0,12),k[1].slice(0,200),typeof k[2]==='string'?k[2]:'fn',typeof k[3]==='string'?k[3].slice(0,16):'']);
+    custom[id]={name:String(cc.name||'My keys').slice(0,16)||'My keys',keys};
+  }
+  const all=[...BUILTIN_PADS,...Object.keys(custom)];
+  const order=arrOf(s.order).filter(x=>all.includes(x));all.forEach(x=>{if(!order.includes(x))order.push(x);});
+  const hidden={};for(const k in objOf(s.hidden))if(all.includes(k)&&s.hidden[k]===true)hidden[k]=true;
+  return syncPads({order,hidden,custom});
+}
+function syncPads(kb){
+  for(const id of Object.keys(PADS))if(/^my\d+$/.test(id)&&!kb.custom[id])delete PADS[id];
+  for(const[id,cc]of Object.entries(kb.custom)){
+    const n=cc.keys.length,cols=n<=8?4:n<=15?5:6,rows=[];
+    for(let i=0;i<n;i+=cols)rows.push(cc.keys.slice(i,i+cols));
+    PADS[id]={name:cc.name,cols,rows,custom:true};
+  }
+  return kb;
+}
+function saveKB(){syncPads(KB);store.set('kbd',KB);}
+function visiblePads(){const v=KB.order.filter(k=>PADS[k]&&!KB.hidden[k]);return v.length?v:['sci'];}
+function newKeyboard(from){
+  const id='my'+Date.now();const keys=from&&PADS[from]?PADS[from].rows.flat().map(k=>[k[0],k[1],k[2]||'fn',k[3]||'']):[];
+  KB.custom[id]={name:from?('My '+PADS[from].name).slice(0,16):'My keys',keys};KB.order.push(id);saveKB();return id;
+}
+function openKbEditor(editId){
+  closePop();
+  let bg=document.getElementById('sheet');if(bg)bg.remove();
+  bg=document.createElement('div');bg.id='sheet';bg.className='sheetbg';
+  const box=document.createElement('div');box.className='sheet';box.setAttribute('role','dialog');box.setAttribute('aria-label','Customize keyboards');
+  bg.append(box);document.body.append(bg);
+  const close=()=>{bg.remove();saveKB();buildTabs();setPad(curPad,false);};
+  bg.addEventListener('pointerdown',e=>{if(e.target===bg)close();});
+  const btn=(label,fn,cls)=>{const b=document.createElement('button');b.textContent=label;if(cls)b.className=cls;b.onclick=fn;return b;};
+  const head=(title,back)=>{const h=document.createElement('div');h.className='sh';if(back)h.append(btn('‹ Keyboards',()=>list(),'mini'));const t=document.createElement('h3');t.textContent=title;h.append(t,btn('Done',close,'tbtn on'));return h;};
+  function list(){
+    box.innerHTML='';box.append(head('Keyboards'));
+    const p=document.createElement('div');p.className='muted';p.textContent='Pick which keyboards show up and in what order, or build your own from any keys plus ones you make up. The number pad below always stays.';box.append(p);
+    KB.order.forEach((id,i)=>{
+      if(!PADS[id])return;
+      const r=document.createElement('div');r.className='krow';
+      const cb=document.createElement('input');cb.type='checkbox';cb.checked=!KB.hidden[id];cb.setAttribute('aria-label','Show '+PADS[id].name);
+      cb.onchange=()=>{if(!cb.checked&&visiblePads().length<=1&&!KB.hidden[id]){cb.checked=true;toast('Keep at least one keyboard');return;}if(cb.checked)delete KB.hidden[id];else KB.hidden[id]=true;saveKB();};
+      const nm=document.createElement('span');nm.textContent=PADS[id].name;
+      if(PADS[id].custom){const sm=document.createElement('small');sm.textContent='  custom · '+KB.custom[id].keys.length+' keys';nm.append(sm);}
+      r.append(cb,nm,btn('↑',()=>{if(i>0){[KB.order[i-1],KB.order[i]]=[KB.order[i],KB.order[i-1]];saveKB();list();}}),btn('↓',()=>{if(i<KB.order.length-1){[KB.order[i+1],KB.order[i]]=[KB.order[i],KB.order[i+1]];saveKB();list();}}));
+      if(PADS[id].custom){
+        r.append(btn('Edit',()=>edit(id)));
+        const del=btn('🗑',()=>{if(del.dataset.arm){delete KB.custom[id];KB.order=KB.order.filter(x=>x!==id);delete KB.hidden[id];saveKB();if(curPad===id)curPad=null;list();}else{del.dataset.arm=1;del.textContent='Delete?';}});
+        del.setAttribute('aria-label','Delete '+PADS[id].name);r.append(del);
+      }
+      box.append(r);
+    });
+    const h=document.createElement('h5');h.textContent='New keyboard';box.append(h);
+    const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
+    row.append(btn('+ Blank',()=>edit(newKeyboard()),'tbtn on'));
+    BUILTIN_PADS.forEach(k=>row.append(btn('Copy '+PADS[k].name,()=>edit(newKeyboard(k)),'tbtn')));
+    box.append(row);
+  }
+  function edit(id){
+    const cc=KB.custom[id];if(!cc){list();return;}
+    let sel=-1,src=BUILTIN_PADS[0];
+    const draw=()=>{
+      box.innerHTML='';box.append(head('Edit keyboard',true));
+      const nm=document.createElement('input');nm.className='tin';nm.value=cc.name;nm.maxLength=16;nm.setAttribute('aria-label','Keyboard name');nm.oninput=()=>{cc.name=nm.value.trim()||'My keys';saveKB();};
+      const h1=document.createElement('h5');h1.textContent='Name';box.append(h1,nm);
+      const h2=document.createElement('h5');h2.textContent='Your keys ('+cc.keys.length+'/36) · tap one to move or remove it';box.append(h2);
+      const g=document.createElement('div');g.className='kgrid';
+      if(!cc.keys.length){const e=document.createElement('div');e.className='empty';e.textContent='No keys yet. Add some below.';g.append(e);}
+      cc.keys.forEach((k,i)=>{const b=document.createElement('button');b.className='key '+(k[2]||'fn')+(i===sel?' sel':'');b.innerHTML='';const l=document.createElement('span');l.className='l';l.textContent=k[0];b.append(l);if(k[3]){const s=document.createElement('span');s.className='s';s.textContent=k[3];b.append(s);}b.onclick=()=>{sel=sel===i?-1:i;draw();};g.append(b);});
+      box.append(g);
+      if(sel>=0){const a=document.createElement('div');a.style.cssText='display:flex;gap:6px;margin:4px 0 8px';
+        a.append(btn('◀ Move',()=>{if(sel>0){[cc.keys[sel-1],cc.keys[sel]]=[cc.keys[sel],cc.keys[sel-1]];sel--;saveKB();draw();}},'mini'),btn('Move ▶',()=>{if(sel<cc.keys.length-1){[cc.keys[sel+1],cc.keys[sel]]=[cc.keys[sel],cc.keys[sel+1]];sel++;saveKB();draw();}},'mini'),btn('Remove',()=>{cc.keys.splice(sel,1);sel=-1;saveKB();draw();},'mini'));
+        const info=document.createElement('span');info.className='muted';info.style.alignSelf='center';info.textContent='inserts  '+cc.keys[sel][1].replace('|','▮');a.append(info);box.append(a);}
+      const h3=document.createElement('h5');h3.textContent='Add keys from';box.append(h3);
+      const sg=document.createElement('div');sg.className='seg';sg.style.flexWrap='wrap';
+      BUILTIN_PADS.forEach(k=>{const b=btn(PADS[k].name,()=>{src=k;draw();});if(k===src)b.className='on';sg.append(b);});box.append(sg);
+      const pg=document.createElement('div');pg.className='kgrid';
+      PADS[src].rows.flat().forEach(k=>{const b=document.createElement('button');b.className='key '+(k[2]||'');const l=document.createElement('span');l.className='l';l.textContent=k[0];b.append(l);if(k[3]){const s=document.createElement('span');s.className='s';s.textContent=k[3];b.append(s);}
+        b.onclick=()=>{if(cc.keys.length>=36){toast('A keyboard holds up to 36 keys');return;}cc.keys.push([k[0],k[1],k[2]||'fn',k[3]||'']);saveKB();toast('Added '+k[0]);draw();};pg.append(b);});
+      box.append(pg);
+      const h4=document.createElement('h5');h4.textContent='Make your own key';box.append(h4);
+      const tw=document.createElement('div');tw.className='two';
+      const lab=document.createElement('input');lab.className='tin';lab.placeholder='Label, e.g. g';lab.maxLength=12;
+      const ins=document.createElement('input');ins.className='tin';ins.placeholder='Inserts, e.g. 9.81[m/s^2]';ins.maxLength=200;ins.autocapitalize='off';ins.spellcheck=false;
+      const add=btn('Add',()=>{const L=lab.value.trim(),I=ins.value;if(!L||!I.trim()){toast('Give the key a label and what it types');return;}if(cc.keys.length>=36){toast('A keyboard holds up to 36 keys');return;}cc.keys.push([L,I,'act','']);saveKB();draw();},'tbtn on');
+      tw.append(lab,ins,add);box.append(tw);
+      const tip=document.createElement('div');tip.className='muted';tip.style.marginTop='6px';tip.innerHTML='Put a <b>|</b> where the cursor should land, e.g. <b>integ(|,0,1)</b>. A key can type anything you could type yourself: a constant, a unit, a whole formula.';box.append(tip);
+    };
+    draw();
+  }
+  if(editId&&KB.custom[editId])edit(editId);else list();
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('sheet')){document.getElementById('sheet').remove();saveKB();buildTabs();setPad(curPad,false);}});
+
+/* ---------- worksheet export / import (a file you can keep, AirDrop or back up) ---------- */
+function exportWorksheet(){
+  wsSave(true);const w=WS.list.find(x=>x.id===WS.cur)||{name:'Worksheet'};
+  const capP=window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()&&window.Capacitor.Plugins;
+  const data=JSON.stringify({app:'panel-calc',version:1,name:w.name,exported:new Date().toISOString(),worksheet:store.get('ws_'+WS.cur,{})},null,1);
+  const fname=(w.name.replace(/[^\w\- ]+/g,'').trim()||'worksheet')+'.panelcalc.json';
+  if(capP&&capP.Filesystem&&capP.Share){ // native app: save to a temp file, open the iOS share sheet
+    capP.Filesystem.writeFile({path:fname,data,directory:'CACHE',encoding:'utf8'}).then(r=>capP.Share.share({title:w.name,files:[r.uri]})).catch(()=>copyText(data));return;}
+  try{const f=new File([data],fname,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:w.name}).catch(()=>{});return;}}catch(e){}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=fname;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);}catch(e){copyText(data);}
+}
+$('#importFile').addEventListener('change',e=>{
+  const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  if(f.size>5e6){toast('That file is too large');return;}
+  f.text().then(t=>{
+    let d;try{d=JSON.parse(t);}catch(_){toast('That isn\'t a Panel Calc worksheet file');return;}
+    if(!d||d.app!=='panel-calc'||typeof d.worksheet!=='object'){toast('That isn\'t a Panel Calc worksheet file');return;}
+    wsSave(true);const w={id:'w'+Date.now(),name:String(d.name||'Imported').slice(0,40)+' (imported)'};
+    WS.list.push(w);store.set('ws_'+w.id,d.worksheet);store.set('wslist',WS.list);wsLoad(w.id);toast('Imported '+w.name);
+  }).catch(()=>toast('Couldn\'t read that file'));
+});

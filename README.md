@@ -18,7 +18,8 @@ The main idea: it should work in any panel. Put it in half the screen, shrink it
 - **Chemistry:** molar mass from element keys, a reaction balancer with limiting reagent and yields, ideal gas law and dilution.
 - **Graphing:** 2D with sliders and point finding, 3D surfaces with contours and cross-section slices, parametric curves and data plots.
 - **Panels:** Calculator, Graph and Tools panels you can show, hide, swap and flip.
-- **Works offline** once added to the Home Screen, with named worksheets saved on the device.
+- **Custom keyboards:** show, hide and reorder the subject keyboards, or build your own from any keys plus ones you make up.
+- **Works offline** once added to the Home Screen, with named worksheets you can export and import as files.
 
 ## Install on an iPad
 
@@ -35,6 +36,8 @@ Plain HTML, CSS and JavaScript with no frameworks or build step. Open `index.htm
 | `graph.js` | 2D, 3D and data graphing, sliders, the showcase surface |
 | `tools.js` | Tools panel: data, periodic table, reaction balancer, loan and cash flow |
 | `layout.js` | Panel layouts for each window size |
-| `build.py` | Bundles everything into one offline-ready page in `dist/calc` for the website |
+| `build.py` | Bundles everything into one offline-ready page in `dist/calc` for the website and the iPad app |
+| `privacy.html`, `support.html` | Privacy policy and support pages (needed for the App Store) |
+| `APP_STORE.md` | Step-by-step plan for publishing to the App Store |
 
 Built with Claude.

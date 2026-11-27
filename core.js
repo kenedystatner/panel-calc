@@ -5,10 +5,11 @@
    ============================================================ */
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
+const arrOf=v=>Array.isArray(v)?v:[], objOf=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
 const store={get(k,d){try{const v=localStorage.getItem('pc2_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('pc2_'+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem('pc2_'+k)}catch(e){}}};
 
 const state={
-  deg:store.get('deg',false), fmt:store.get('fmt','norm'), sig:store.get('sig',0), cplx:store.get('cplx',false), polar:store.get('polar',false),
+  deg:store.get('deg',false)===true, fmt:['norm','sci','eng'].includes(store.get('fmt'))?store.get('fmt'):'norm', sig:[0,'auto',2,3,4,5,6].includes(store.get('sig'))?store.get('sig'):0, cplx:store.get('cplx',false)===true, polar:store.get('polar',false)===true,
   vars:{}, ans:0, hist:[], data:{L1:[],L2:[],L3:[],L4:[]},
 };
 
@@ -113,6 +114,7 @@ function dimStr(d){
 }
 const NAMED=[['N',D(1,1,-2)],['J',D(2,1,-2)],['W',D(2,1,-3)],['Pa',D(-1,1,-2)],['C',D(0,0,1,1)],['V',D(2,1,-3,-1)],['Ω',D(2,1,-3,-2)],['F',D(-2,-1,4,2)],['H',D(2,1,-2,-2)],['T',D(0,1,-2,-1)],['Wb',D(2,1,-2,-1)],['S',D(-2,-1,3,2)],['Hz',D(0,0,-1)],['m',D(1)],['s',D(0,0,1)],['A',D(0,0,0,1)],['K',D(0,0,0,0,1)],['mol',D(0,0,0,0,0,1)],['g',D(0,1)]];
 const simpleU=u=>!/[·\/]/.test(u.s);
+const prettyU=s=>String(s).replace(/\^\(?(-?\d+)\)?/g,(m,e)=>sup(e)).replace(/\*/g,'·');
 function applyUnit(v,U){
   if(Array.isArray(v))return v.map(x=>applyUnit(x,U));
   if(isQ(v))return qop(v,new Q(U.f,U.d.slice(),{s:U.s,f:U.f,o:0}),'*');
@@ -246,9 +248,11 @@ function simpson(f,a,b){
 }
 function asr(f,a,b,fa,fb,fm,whole,eps,depth){const m=(a+b)/2,lm=(a+m)/2,rm=(m+b)/2,flm=f(lm),frm=f(rm);const left=(m-a)/6*(fa+4*flm+fm),right=(b-m)/6*(fm+4*frm+fb),d=left+right-whole;if(depth<=0||Math.abs(d)<=15*eps)return left+right+d/15;return asr(f,a,m,fa,fm,flm,left,eps/2,depth-1)+asr(f,m,b,fm,fb,frm,right,eps/2,depth-1);}
 function integrate(f,a,b){
+  if(a===b)return 0;if(a>b)return -integrate(f,b,a);
   if(isFinite(a)&&isFinite(b))return simpson(f,a,b);
-  const lo=isFinite(a)?Math.atan(a):-Math.PI/2+1e-9,hi=isFinite(b)?Math.atan(b):Math.PI/2-1e-9;
-  return simpson(th=>{const c=Math.cos(th);return f(Math.tan(th))/(c*c);},lo,hi);
+  if(isFinite(a))return tanhSinh(t=>{const u=1-t;return f(a+t/u)/(u*u);},0,1);
+  if(isFinite(b))return tanhSinh(t=>{const u=1-t;return f(b-t/u)/(u*u);},0,1);
+  return integrate(f,-Infinity,0)+integrate(f,0,Infinity);
 }
 function solveRoot(F,g){
   let x=g;
@@ -423,8 +427,8 @@ const LAZY={
   solve:(f,a,E)=>{const E2=sub(E);const F=x=>{E2.vars.x=x;return num(f(E2));};return solveRoot(F,a[0]!=null?num(a[0]):1);},
   deriv:(f,a,E)=>{const E2=sub(E);const F=x=>{E2.vars.x=x;return num(f(E2));};const x0=num(a[0]),n=a[1]!=null?num(a[1]):1,h=1e-4*Math.max(1,Math.abs(x0));
     if(n===2)return(F(x0+h)-2*F(x0)+F(x0-h))/(h*h);
-    return(-F(x0+2*h)+8*F(x0+h)-8*F(x0-h)+F(x0-2*h))/(12*h);},
-  integ:(f,a,E)=>{const E2=sub(E);const F=x=>{E2.vars.x=x;return num(f(E2));};return integrate(F,num(a[0]),num(a[1]));},
+    const d=(-F(x0+2*h)+8*F(x0+h)-8*F(x0-h)+F(x0-2*h))/(12*h),sc=Math.max(Math.abs(F(x0)),Math.abs(F(x0+h)),Math.abs(F(x0-h)));return Math.abs(d*h)<1e-13*sc?0:+d.toPrecision(10);},
+  integ:(f,a,E)=>{const E2=sub(E);const F=x=>{E2.vars.x=x;return num(f(E2));};const r=integrate(F,num(a[0]),num(a[1]));if(!Number.isFinite(r))throw Error('This integral doesn\'t converge (or hits a point where the function is undefined)');return r;},
   sumx:(f,a,E)=>{const E2=sub(E);const lo=Math.ceil(num(a[0])),hi=Math.floor(num(a[1]));if(hi-lo>1e6)throw Error('Too many terms');let s=0;for(let k=lo;k<=hi;k++){E2.vars.x=k;s=bin(s,f(E2),'+');}return s;},
   fmin:(f,a,E)=>{const E2=sub(E);return golden(x=>{E2.vars.x=x;return num(f(E2));},num(a[0]),num(a[1]),false);},
   fmax:(f,a,E)=>{const E2=sub(E);return golden(x=>{E2.vars.x=x;return num(f(E2));},num(a[0]),num(a[1]),true);},
@@ -467,7 +471,7 @@ function parse(src,opt={}){
   function expr(){let l=polar();while(isOp('+')||isOp('-')){const op=next().v;l={k:'b',op,l,r:polar()};}return l;}
   function polar(){let l=mult();if(isOp('∠')){p++;l={k:'ang',r:l,t:mult()};}return l;}
   function mult(){let l=unary();for(;;){let op,imp=false;if(isOp('*')||isOp('/'))op=next().v;else if(startsPrimary()){op='*';imp=true;}else break;l={k:'b',op,l,r:unary(),imp};}return l;}
-  function unary(){if(isOp('-')){p++;return{k:'neg',e:unary()};}if(isOp('+')){p++;return unary();}return power();}
+  function unary(){if(isOp('-')){if(T[p+1]&&T[p+1].t==='n'&&T[p+2]&&T[p+2].t==='u'){p++;T[p]=Object.assign({},T[p],{v:-T[p].v,raw:'-'+T[p].raw});return power();}p++;return{k:'neg',e:unary()};}if(isOp('+')){p++;return unary();}return power();}
   function power(){const b=postfix();if(isOp('^')){p++;return{k:'b',op:'^',l:b,r:unary()};}return b;}
   function postfix(){let v=primary();for(;;){if(isOp('!')||isOp('%'))v={k:'pf',op:next().v,e:v};else if(T[p]&&T[p].t==='u')v={k:'u',e:v,unit:parseUnit(next().v)};else break;}return v;}
   function list(close){const a=[];if(!isOp(close)){do{let e=expr();if(isOp('=')&&close===')'&&opt._lazy){p++;e={k:'eq',l:e,r:expr()};}a.push(e);}while(isOp(',')&&++p);}if(isOp(close))p++;else if(p<T.length)throw Error('Expected '+close);return a;}
@@ -554,7 +558,7 @@ function fmtNum(v,sf){
   return(neg_?'−':'')+s;
 }
 function fmtQ(q,sf){
-  if(q.u){return fmtNum((q.v-(q.u.o||0))/q.u.f,sf)+' '+q.u.s;}
+  if(q.u){return fmtNum((q.v-(q.u.o||0))/q.u.f,sf)+' '+prettyU(q.u.s);}
   const nm=NAMED.find(([,d])=>dimEq(d,q.d));
   if(nm){
     let val=q.v,name=nm[0];if(name==='g')val*=1000;
@@ -588,7 +592,7 @@ function raw(v){
   return rn(v);
 }
 function ser(v){if(Array.isArray(v))return v.map(ser);if(isQ(v))return{$q:[v.v,v.d,v.u]};if(isCx(v))return{$c:[v.re,v.im]};if(isRec(v))return{$r:v.f.map(([n,x])=>[n,ser(x)])};return v;}
-function des(v){if(Array.isArray(v))return v.map(des);if(v&&typeof v==='object'){if(v.$q)return new Q(v.$q[0],v.$q[1],v.$q[2]);if(v.$c)return new Cx(v.$c[0],v.$c[1]);if(v.$r)return new Rec(v.$r.map(([n,x])=>[n,des(x)]));}return v===null?NaN:v;}
+function des(v){try{if(Array.isArray(v))return v.map(des);if(v&&typeof v==='object'){if(Array.isArray(v.$q)&&typeof v.$q[0]==='number'&&Array.isArray(v.$q[1])&&v.$q[1].length===7)return new Q(v.$q[0],v.$q[1],v.$q[2]&&typeof v.$q[2].s==='string'?v.$q[2]:null);if(Array.isArray(v.$c))return new Cx(+v.$c[0],+v.$c[1]);if(Array.isArray(v.$r))return new Rec(v.$r.map(([n,x])=>[String(n),des(x)]));return NaN;}return typeof v==='number'?v:NaN;}catch(e){return NaN;}}
 
 /* significant figures (auto): fewest sig figs among the numbers typed */
 function countSig(r){let s=String(r).replace(/[eE].*$/,'');if(s.includes('.')){s=s.replace('.','').replace(/^0+/,'');return Math.max(1,s.length);}s=s.replace(/^0+/,'').replace(/0+$/,'');return Math.max(1,s.length);}
@@ -626,8 +630,8 @@ function pp(n){
       return'<span class="fn">'+n.n+'</span>('+n.a.map(pp).join(', ')+')';
     case'eq':return pp(n.l)+' = '+pp(n.r);
     case'mm':return'M('+esc(subs(n.s))+')';
-    case'u':return(n.e?W(n.e,5)+' ':'')+'<span class="un">'+esc(n.unit.s)+'</span>';
-    case'conv':return pp(n.e)+' → <span class="un">'+esc(n.unit.s)+'</span>';
+    case'u':return(n.e?W(n.e,5)+' ':'')+'<span class="un">'+esc(prettyU(n.unit.s))+'</span>';
+    case'conv':return pp(n.e)+' → <span class="un">'+esc(prettyU(n.unit.s))+'</span>';
     case'ang':return W(n.r,2)+'∠'+W(n.t,2);
     case'asg':return'<i>'+esc(n.n)+'</i> = '+pp(n.e);
   }
