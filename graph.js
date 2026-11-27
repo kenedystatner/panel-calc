@@ -189,9 +189,11 @@ function fitView(r){
   if(W<10||H<10)return;const E=genv(),f=x=>{E.vars.x=x;const y=evalNum(r.c.f,E);return Number.isFinite(y)?y:NaN;};
   const feats=[];const R=1e4,N=4000;let px=null,py=NaN,pd=NaN;
   for(let i=0;i<=N;i++){const t=-1+2*i/N,x=R*Math.sign(t)*Math.pow(Math.abs(t),3),y=f(x);
-    if(Number.isFinite(y)&&Number.isFinite(py)){if(y===0||(py<0)!==(y<0))feats.push(x);const d=y-py;if(Number.isFinite(pd)&&(d<0)!==(pd<0)&&d!==0)feats.push(px);pd=d;}
+    if(Number.isFinite(y)&&Number.isFinite(py)){if((y===0&&py!==0)||(y!==0&&py!==0&&(py<0)!==(y<0)))feats.push(x);const d=y-py;if(Number.isFinite(pd)&&(d<0)!==(pd<0)&&d!==0&&pd!==0)feats.push(px);pd=d;}
     px=x;py=y;}
   let x0,x1;
+  // repeating functions (sin x) have features everywhere: frame the dozen nearest the origin
+  if(feats.length>12){feats.sort((p,q)=>Math.abs(p)-Math.abs(q));feats.length=12;}
   if(feats.length){x0=Math.min(...feats);x1=Math.max(...feats);if(x0>0&&x0<0.3*x1)x0=0;if(x1<0&&x1>0.3*x0)x1=0;}
   else return;
   let span=x1-x0;if(span<1e-9){span=Math.max(2,Math.abs(x0));x0-=span/2;x1+=span/2;}
