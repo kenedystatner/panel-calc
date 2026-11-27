@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION='0.7.2 · Nov 27 2026';
+const APP_VERSION='0.7.6 · Nov 27 2026';
 /* ============================================================
    Panel layout: per-window-size profiles, panel swapping, init
    ============================================================ */
@@ -96,7 +96,22 @@ layout();
 setMode(G.mode);
 if(G.mode==='3d'&&showRow()&&showRow().on)startShowcase(false);
 /* offline support when hosted on the web (not inside the Claude viewer or a local file) */
-try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai|claudeusercontent/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}
+try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai|claudeusercontent/.test(location.hostname)){
+  const hadController=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(reg=>{
+    reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='activated'&&hadController)showUpdateBar();});});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{});});
+    setInterval(()=>reg.update().catch(()=>{}),30*60*1000);
+  }).catch(()=>{});
+}}catch(e){}
+function showUpdateBar(){
+  if(document.getElementById('updbar'))return;
+  const d=document.createElement('div');d.id='updbar';d.setAttribute('role','status');
+  d.innerHTML='<span>A new version of Panel Calc is ready.</span>';
+  const go=document.createElement('button');go.textContent='Reload';go.onclick=()=>{wsSave(true);location.reload();};
+  const x=document.createElement('button');x.textContent='Later';x.className='later';x.onclick=()=>d.remove();
+  d.append(go,x);document.body.append(d);
+}
 
 /* ---------- drag to scroll (mouse) + wheel-to-sideways on tab rows + edge fades ----------
    Touch already scrolls natively; this adds click-and-drag for mouse/trackpad users and

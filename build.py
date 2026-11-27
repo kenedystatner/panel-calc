@@ -10,27 +10,33 @@ def icon(sz):
             x=(40+c*36)*s;y=(40+r*36)*s
             d.rounded_rectangle((x,y,x+28*s,y+28*s),radius=7*s,fill='#f2a33a' if (r,c)==(2,2) else ('#323e4b' if c==2 else '#30353e'))
     im.save(f'{OUT}/icon-{sz}.png')
-for z in (180,192,512):icon(z)
+for f in ['sc-icon-180.png','sc-icon-192.png','sc-icon-512.png','sc-favicon-32.png','sc-favicon-64.png']:
+    shutil.copy(f'{SRC}/{f}',f'{OUT}/{f}')
 html=open(f'{SRC}/index.html').read()
-html=html.replace('<link rel="stylesheet" href="style.css">','<link rel="apple-touch-icon" href="icon-180.png">\n<link rel="manifest" href="manifest.webmanifest">\n<style>\n'+open(f'{SRC}/style.css').read()+'\n</style>')
+html=html.replace('<link rel="stylesheet" href="style.css">','<link rel="icon" type="image/png" sizes="32x32" href="sc-favicon-32.png">\n<link rel="icon" type="image/png" sizes="64x64" href="sc-favicon-64.png">\n<link rel="apple-touch-icon" href="sc-icon-180.png">\n<link rel="manifest" href="manifest.webmanifest">\n<style>\n'+open(f'{SRC}/style.css').read()+'\n</style>')
 for f in ['core.js','calc.js','graph.js','tools.js','layout.js']:
     html=html.replace(f'<script src="{f}"></script>','<script>\n'+open(f'{SRC}/{f}').read()+'\n</script>')
 open(f'{OUT}/index.html','w').write(html)
 json.dump({"name":"Panel Calc","short_name":"Panel Calc","start_url":"./","scope":"./","display":"standalone","background_color":"#121417","theme_color":"#121417",
-  "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]},open(f'{OUT}/manifest.webmanifest','w'),indent=1)
+  "icons":[{"src":"sc-icon-192.png","sizes":"192x192","type":"image/png"},{"src":"sc-icon-512.png","sizes":"512x512","type":"image/png"}]},open(f'{OUT}/manifest.webmanifest','w'),indent=1)
 ver=[l for l in open(f'{SRC}/layout.js') if 'APP_VERSION=' in l][0].split("'")[1]
 for extra in ['privacy.html','support.html']:
     shutil.copy(f'{SRC}/{extra}',f'{OUT}/{extra}')
 open(f'{OUT}/sw.js','w').write("""// Panel Calc offline cache
 const CACHE='panel-calc-%s';
-const FILES=['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','privacy.html','support.html'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));});
+const FILES=['./','index.html','manifest.webmanifest','sc-icon-180.png','sc-icon-192.png','sc-icon-512.png','sc-favicon-32.png','sc-favicon-64.png','privacy.html','support.html'];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim()));});
-// serve the saved copy instantly, refresh it in the background (new versions show on the next launch)
+// The page itself: newest version from the network when online (3 s limit), saved copy when offline.
+// Everything else (icons, help pages): saved copy instantly, refreshed in the background.
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
-  e.respondWith(caches.open(CACHE).then(c=>c.match(e.request,{ignoreSearch:true}).then(hit=>{
-    const net=fetch(e.request).then(r=>{if(r&&r.ok)c.put(e.request,r.clone());return r;}).catch(()=>hit||c.match('index.html'));
-    if(hit){e.waitUntil(net.catch(()=>{}));return hit;}return net;})));});
+  const nav=e.request.mode==='navigate'||e.request.destination==='document';
+  e.respondWith(caches.open(CACHE).then(c=>{
+    const net=fetch(e.request,{cache:'no-cache'}).then(r=>{if(r&&r.ok)c.put(e.request,r.clone());return r;});
+    if(nav){const timeout=new Promise(res=>setTimeout(res,3000));
+      return Promise.race([net,timeout.then(()=>c.match(e.request,{ignoreSearch:true}))]).then(r=>r||net).catch(()=>c.match(e.request,{ignoreSearch:true}).then(h=>h||c.match('index.html')));}
+    return c.match(e.request,{ignoreSearch:true}).then(hit=>{if(hit){e.waitUntil(net.catch(()=>{}));return hit;}return net.catch(()=>c.match('index.html'));});
+  }));});
 """ % ver.replace(' ','').replace('·','-'))
 open(f'{OUT}/README.txt','w').write("""PANEL CALC — testing build v%s
 

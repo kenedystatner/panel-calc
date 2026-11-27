@@ -248,3 +248,20 @@ html.dragscroll,html.dragscroll *{cursor:grabbing!important}
 .tabscroll.more-l.more-r{-webkit-mask-image:linear-gradient(90deg,transparent,#000 34px,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,transparent,#000 34px,#000 calc(100% - 34px),transparent)}
 .ttabs .tabscroll{overflow-x:auto;scrollbar-width:none}
 .tbody,.hist,.flist,.sliders,.pwrap{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+/* "new version ready" bar */
+#updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:80;display:flex;align-items:center;gap:10px;background:#2b3038;border:1px solid #f2a33a80;border-radius:12px;padding:8px 10px 8px 14px;box-shadow:0 10px 30px #0009;font-size:14px;white-space:nowrap}
+#updbar button{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;height:32px;padding:0 14px;font-weight:700}
+#updbar button.later{background:none;color:var(--dim);font-weight:500;padding:0 8px}
+/* every tab always visible: tab rows wrap onto more lines instead of hiding tabs off to the side */
+.tabs{height:auto;min-height:36px;align-items:flex-start}
+.tabs .tabscroll,.ttabs .tabscroll{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none!important;mask-image:none!important;cursor:default}
+.tabs .t{height:34px;flex:1 0 auto;min-width:48px;padding:0 7px}
+.tabs .t.edit{flex:0 0 40px}
+.navs .nav{height:34px}
+.ttabs{align-items:flex-start}
+.ttabs .t{height:30px;flex:1 0 auto}
+[data-size=compact] .tabs{min-height:30px}
+[data-size=compact] .tabs .t{height:28px;min-width:42px;padding:0 5px}
+[data-size=compact] .navs .nav{height:28px}
+[data-size=compact] .tabs{height:auto}
+.ttabs .t{padding:0 8px;min-width:0}
