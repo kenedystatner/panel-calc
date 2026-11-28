@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION='0.8.5 · Nov 27 2026';
+const APP_VERSION='0.8.6 · Nov 28 2026';
 /* ============================================================
    Panel layout: per-window-size profiles, panel swapping, init
    ============================================================ */
@@ -7,10 +7,46 @@ const app=$('#app');
 const PANELS=['calc','graph','tools'],PNAME={calc:'Calculator',graph:'Graph',tools:'Tools'};
 let profKey='split-row';
 const panelEl=n=>document.querySelector(`.panel[data-p=${n}]`);
+
+/* ---------- resize panels: drag the handle between two panels ----------
+   Sizes are saved per window-size profile as shares of the space (p.sizes). Double-tap a handle to reset. */
+const GUTTERS=[0,1].map(i=>{const g=document.createElement('div');g.className='gutter';g.dataset.i=i;g.tabIndex=0;g.setAttribute('role','separator');
+  g.setAttribute('aria-label','Resize panels (drag, or use arrow keys; double-tap to reset)');g.innerHTML='<span></span>';$('#main').append(g);return g;});
+let gutterOrder=[];
+function applySizes(p,order){
+  gutterOrder=order;const row=app.dataset.dir==='row';
+  GUTTERS.forEach((g,i)=>{const on=i<order.length-1;g.classList.toggle('off',!on);if(on){g.style.order=i*2+1;g.setAttribute('aria-orientation',row?'vertical':'horizontal');}});
+  app.classList.toggle('gutters',order.length>1);
+  PANELS.forEach(n=>{const e=panelEl(n),v=p.sizes&&p.sizes[n];e.style.flex=order.includes(n)&&v&&Object.keys(p.sizes).length?`${v} 1 0px`:'';});
+}
+function panelMin(e){const cs=getComputedStyle(e);return Math.max(80,parseFloat(app.dataset.dir==='row'?cs.minWidth:cs.minHeight)||0);}
+function measure(){const row=app.dataset.dir==='row';const m={};gutterOrder.forEach(n=>{const r=panelEl(n).getBoundingClientRect();m[n]=row?r.width:r.height;});return m;}
+function setShares(px){const tot=Object.values(px).reduce((a,b)=>a+b,0)||1;gutterOrder.forEach(n=>panelEl(n).style.flex=`${px[n]/tot*gutterOrder.length} 1 0px`);return Object.fromEntries(gutterOrder.map(n=>[n,+(px[n]/tot*gutterOrder.length).toFixed(4)]));}
+function nudge(i,delta,start){   // move gutter i by delta px from the sizes in start
+  const a=gutterOrder[i],b=gutterOrder[i+1];if(!a||!b)return null;
+  const px=Object.assign({},start),sum=start[a]+start[b],ma=panelMin(panelEl(a)),mb=panelMin(panelEl(b));
+  px[a]=Math.max(ma,Math.min(sum-mb,start[a]+delta));px[b]=sum-px[a];return setShares(px);
+}
+let gdrag=null,gutterTap={t:0,i:-1};
+GUTTERS.forEach(g=>{
+  g.addEventListener('pointerdown',e=>{if(e.button>0)return;e.preventDefault();g.setPointerCapture(e.pointerId);
+    gdrag={i:+g.dataset.i,id:e.pointerId,x:e.clientX,y:e.clientY,start:measure(),moved:false,shares:null};g.classList.add('active');app.classList.add('resizing');});
+  g.addEventListener('pointermove',e=>{if(!gdrag||e.pointerId!==gdrag.id)return;
+    const d=app.dataset.dir==='row'?e.clientX-gdrag.x:e.clientY-gdrag.y;if(Math.abs(d)>3)gdrag.moved=true;
+    if(gdrag.moved){const sh=nudge(gdrag.i,d,gdrag.start);if(sh)gdrag.shares=sh;}});
+  const end=e=>{if(!gdrag||e.pointerId!==gdrag.id)return;const d=gdrag;gdrag=null;g.classList.remove('active');app.classList.remove('resizing');
+    if(d.moved&&d.shares){profSet({sizes:d.shares});return;}
+    const now=performance.now();if(now-gutterTap.t<380&&gutterTap.i===d.i){gutterTap={t:0,i:-1};profSet({sizes:{}});toast('Panel sizes reset');}else gutterTap={t:now,i:d.i};};
+  g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end);
+  g.addEventListener('keydown',e=>{const k=e.key,row=app.dataset.dir==='row';const dir=(row?{ArrowLeft:-1,ArrowRight:1}:{ArrowUp:-1,ArrowDown:1})[k];
+    if(dir){e.preventDefault();const sh=nudge(+g.dataset.i,dir*(e.shiftKey?60:20),measure());if(sh)profSet({sizes:sh});}
+    else if(k==='Enter'||k==='Home'){e.preventDefault();profSet({sizes:{}});toast('Panel sizes reset');}});
+});
 function defaultProf(key){return{order:['calc','graph','tools'],hidden:key.startsWith('split')?{tools:true}:{},pad:'sci',flip:false,hist:!key.startsWith('compact'),view:'calc'};}
 function getProf(){const d=defaultProf(profKey),s=objOf(store.get('prof_'+profKey,{}));const p=Object.assign({},d,s);
   if(!Array.isArray(p.order)||p.order.length!==3||!PANELS.every(x=>p.order.includes(x)))p.order=d.order;
-  p.hidden=Object.assign({},objOf(p.hidden));if(!PADS[p.pad])p.pad='sci';if(!PANELS.includes(p.view))p.view='calc';p.flip=p.flip===true;p.hist=p.hist!==false;return p;}
+  p.hidden=Object.assign({},objOf(p.hidden));if(!PADS[p.pad])p.pad='sci';if(!PANELS.includes(p.view))p.view='calc';p.flip=p.flip===true;p.hist=p.hist!==false;
+  const sz=objOf(p.sizes);p.sizes={};PANELS.forEach(n=>{const v=+sz[n];if(Number.isFinite(v)&&v>0.02&&v<50)p.sizes[n]=v;});return p;}
 function profSet(patch){store.set('prof_'+profKey,Object.assign(getProf(),patch));applyProf();}
 const maxPanels=()=>app.dataset.layout==='split'&&(app.dataset.dir==='col'||window.innerWidth<1000)?2:3;
 function visPanels(){const p=getProf();let v=p.order.filter(x=>!p.hidden[x]);if(!v.length)v=['calc'];
@@ -25,8 +61,9 @@ function applyProf(){
   app.dataset.flip=p.flip;app.dataset.hist=p.hist;
   if(curPad!==p.pad)setPad(p.pad,false);
   const vis=visPanels(),order=p.flip?vis.slice().reverse():vis;
-  if(split){PANELS.forEach(n=>{const e=panelEl(n);e.classList.toggle('off',!vis.includes(n));e.style.order=order.indexOf(n);});app.dataset.vis=vis.join(' ');}
+  if(split){PANELS.forEach(n=>{const e=panelEl(n);e.classList.toggle('off',!vis.includes(n));e.style.order=order.indexOf(n)*2;});app.dataset.vis=vis.join(' ');}
   else{const v=PANELS.includes(p.view)?p.view:'calc';PANELS.forEach(n=>{panelEl(n).classList.toggle('off',n!==v);panelEl(n).style.order=0;});app.dataset.vis=v;}
+  applySizes(p,split?order:[]);
   $$('#viewseg button').forEach(b=>b.classList.toggle('on',split?vis.includes(b.dataset.v):b.dataset.v===p.view));
   $('#flipBtn').classList.toggle('on',p.flip);
   $$('#flist input').forEach(i=>i.inputMode=split?'none':'text');
@@ -180,3 +217,4 @@ function showUpdateBar(){
     el.addEventListener('scroll',upd,{passive:true});new ResizeObserver(upd).observe(el);new MutationObserver(upd).observe(el,{childList:true});upd();};
   ['#tabs','#ttabs'].forEach(s=>{const el=$(s);if(el){sideways(el);fades(el);}});
 })();
+

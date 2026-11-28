@@ -300,3 +300,19 @@ table.tt input:disabled{opacity:.35}
 .vlist .vi span{word-break:normal;overflow-wrap:anywhere;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* full-width text boxes in the Tools panel (e.g. the reaction to balance) */
 .tbody > .tin{display:block;width:100%;box-sizing:border-box}
+/* resize handles between panels (split layouts) */
+.gutter{display:none;flex:0 0 14px;position:relative;touch-action:none;z-index:4;outline:none;-webkit-user-select:none;user-select:none}
+.gutter.off{display:none!important}
+[data-layout=split] .gutter{display:flex;align-items:center;justify-content:center}
+[data-layout=split].gutters .main{gap:0}
+[data-layout=split][data-dir=row] .gutter{cursor:col-resize;margin:0 -3px}
+[data-layout=split][data-dir=col] .gutter{cursor:row-resize;flex-basis:14px;margin:-3px 0}
+.gutter::before{content:'';position:absolute;inset:0 -6px}            /* bigger touch target */
+[data-dir=col] .gutter::before{inset:-6px 0}
+.gutter span{display:block;width:4px;height:44px;border-radius:3px;background:var(--line);transition:background .15s,transform .15s}
+[data-dir=col] .gutter span{width:44px;height:4px}
+.gutter:hover span,.gutter:focus-visible span{background:var(--dim)}
+.gutter.active span{background:var(--accent);transform:scale(1.15)}
+.app.resizing[data-dir=row],.app.resizing[data-dir=row] *{cursor:col-resize!important}
+.app.resizing[data-dir=col],.app.resizing[data-dir=col] *{cursor:row-resize!important}
+.app.resizing .panel{transition:none!important;-webkit-user-select:none;user-select:none}
