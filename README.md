@@ -1,10 +1,12 @@
-# Panel Calc
+# Raven's Calculator
 
 **Try it:** [kenedystatner.com/calc](https://kenedystatner.com/calc/)
 
-![Panel Calc with the 3D showcase surface](docs/screenshot.png)
+![Raven's Calculator with the 3D showcase surface](docs/screenshot.png)
 
-My friend and I always talked about an iPad calculator built for the people who actually use one in class: engineers, statisticians, economists and chemists. Every calculator app we tried either had a tiny generic keypad or broke the moment you put it next to your notes in Split View. So I built one with Claude as my coding partner.
+My friend Raven Perez and I always talked about an iPad calculator built for the people who actually use one in class: engineers, statisticians, economists and chemists. Every calculator app we tried either had a tiny generic keypad or broke the moment you put it next to your notes in Split View. So I built one with Claude as my coding partner, and named it after him.
+
+**Created by** Kenedy Statner. **Co-creator:** Raven Perez, who inspired the app.
 
 The main idea: it should work in any panel. Put it in half the screen, shrink it to a quarter, flip it, rotate the iPad. The layout changes to fit, and each window size remembers how you set it up.
 

@@ -10,21 +10,21 @@ def icon(sz):
             x=(40+c*36)*s;y=(40+r*36)*s
             d.rounded_rectangle((x,y,x+28*s,y+28*s),radius=7*s,fill='#f2a33a' if (r,c)==(2,2) else ('#323e4b' if c==2 else '#30353e'))
     im.save(f'{OUT}/icon-{sz}.png')
-for f in ['pc2-icon-180.png','pc2-icon-192.png','pc2-icon-512.png','pc2-fav-32.png','pc2-fav-64.png']:
+for f in ['rc-icon-180.png','rc-icon-192.png','rc-icon-512.png','rc-fav-32.png','rc-fav-64.png']:
     shutil.copy(f'{SRC}/{f}',f'{OUT}/{f}')
 html=open(f'{SRC}/index.html').read()
-html=html.replace('<link rel="stylesheet" href="style.css">','<link rel="icon" type="image/png" sizes="32x32" href="pc2-fav-32.png">\n<link rel="icon" type="image/png" sizes="64x64" href="pc2-fav-64.png">\n<link rel="apple-touch-icon" href="pc2-icon-180.png">\n<link rel="manifest" href="manifest.webmanifest">\n<style>\n'+open(f'{SRC}/style.css').read()+'\n</style>')
+html=html.replace('<link rel="stylesheet" href="style.css">','<link rel="icon" type="image/png" sizes="32x32" href="rc-fav-32.png">\n<link rel="icon" type="image/png" sizes="64x64" href="rc-fav-64.png">\n<link rel="apple-touch-icon" href="rc-icon-180.png">\n<link rel="manifest" href="manifest.webmanifest">\n<style>\n'+open(f'{SRC}/style.css').read()+'\n</style>')
 for f in ['core.js','calc.js','graph.js','tools.js','layout.js']:
     html=html.replace(f'<script src="{f}"></script>','<script>\n'+open(f'{SRC}/{f}').read()+'\n</script>')
 open(f'{OUT}/index.html','w').write(html)
-json.dump({"name":"Panel Calc","short_name":"Panel Calc","start_url":"./","scope":"./","display":"standalone","background_color":"#121417","theme_color":"#121417",
-  "icons":[{"src":"pc2-icon-192.png","sizes":"192x192","type":"image/png"},{"src":"pc2-icon-512.png","sizes":"512x512","type":"image/png"}]},open(f'{OUT}/manifest.webmanifest','w'),indent=1)
+json.dump({"name":"Raven's Calculator","short_name":"Raven's Calc","start_url":"./","scope":"./","display":"standalone","background_color":"#121417","theme_color":"#121417",
+  "icons":[{"src":"rc-icon-192.png","sizes":"192x192","type":"image/png"},{"src":"rc-icon-512.png","sizes":"512x512","type":"image/png"}]},open(f'{OUT}/manifest.webmanifest','w'),indent=1)
 ver=[l for l in open(f'{SRC}/layout.js') if 'APP_VERSION=' in l][0].split("'")[1]
 for extra in ['privacy.html','support.html']:
     shutil.copy(f'{SRC}/{extra}',f'{OUT}/{extra}')
-open(f'{OUT}/sw.js','w').write("""// Panel Calc offline cache
-const CACHE='panel-calc-%s';
-const FILES=['./','index.html','manifest.webmanifest','pc2-icon-180.png','pc2-icon-192.png','pc2-icon-512.png','pc2-fav-32.png','pc2-fav-64.png','privacy.html','support.html'];
+open(f'{OUT}/sw.js','w').write("""// Raven's Calculator offline cache
+const CACHE='ravens-calc-%s';
+const FILES=['./','index.html','manifest.webmanifest','rc-icon-180.png','rc-icon-192.png','rc-icon-512.png','rc-fav-32.png','rc-fav-64.png','privacy.html','support.html'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim()));});
 // The page itself: newest version from the network when online (3 s limit), saved copy when offline.
@@ -38,16 +38,16 @@ self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request
     return c.match(e.request,{ignoreSearch:true}).then(hit=>{if(hit){e.waitUntil(net.catch(()=>{}));return hit;}return net.catch(()=>c.match('index.html'));});
   }));});
 """ % ver.replace(' ','').replace('·','-'))
-open(f'{OUT}/README.txt','w').write("""PANEL CALC — testing build v%s
+open(f'{OUT}/README.txt','w').write("""RAVEN'S CALCULATOR — testing build v%s
 
 Put this whole folder online once, then both iPads install it from the same address.
 
 1. Go to https://app.netlify.com/drop on a Mac or PC and create a free account
    (sites uploaded without an account are deleted after about an hour).
-2. Drag this "panel-calc" folder onto the page. Netlify gives you an address
+2. Drag this "calc" folder onto the page. Netlify gives you an address
    like https://something.netlify.app  — you can rename it in Site settings.
 3. On each iPad: open that address in Safari, tap Share, then "Add to Home Screen".
-4. Always open Panel Calc from the Home Screen icon. It then runs full screen,
+4. Always open Raven's Calculator from the Home Screen icon. It then runs full screen,
    works offline, and keeps its worksheets (Safari can clear data for sites
    you only visit in a tab).
 

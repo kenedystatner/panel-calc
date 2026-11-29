@@ -1,0 +1,10 @@
+{
+  "appId": "com.kenedystatner.ravenscalculator",
+  "appName": "Raven's Calculator",
+  "webDir": "dist/calc",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#121417",
+    "scrollEnabled": false
+  }
+}

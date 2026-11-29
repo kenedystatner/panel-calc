@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION='0.8.6 · Nov 28 2026';
+const APP_VERSION='0.9.0 · Nov 28 2026';
 /* ============================================================
    Panel layout: per-window-size profiles, panel swapping, init
    ============================================================ */
@@ -106,9 +106,10 @@ function layoutSettings(el){
   el.append(segCtl([[true,'Show history'],[false,'Hide history']],p.hist,v=>profSet({hist:v})));
   el.append(mi('Reset layout for this size',()=>{store.del('prof_'+profKey);applyProf();closePop();}));
   el.append(h5('About'));
-  const v=document.createElement('div');v.style.cssText='padding:0 8px 4px;color:var(--dim);font-size:11px';v.textContent='Panel Calc v'+APP_VERSION;el.append(v);
+  const v=document.createElement('div');v.style.cssText='padding:0 8px 4px;color:var(--dim);font-size:11px';v.textContent='Raven\'s Calculator v'+APP_VERSION;el.append(v);
+  const cr=document.createElement('div');cr.style.cssText='padding:0 8px 6px;color:var(--dim);font-size:11px';cr.textContent='Created by Kenedy Statner · Co-creator Raven Perez, who inspired it';el.append(cr);
   el.append(mi('Help & support',()=>{closePop();window.open('support.html','_blank');}),mi('Privacy policy',()=>{closePop();window.open('privacy.html','_blank');}));
-  el.append(mi('Copy info for a bug report',()=>{copyText(['Panel Calc v'+APP_VERSION,navigator.userAgent,'window '+innerWidth+'×'+innerHeight+' ('+profKey+')','screen '+screen.width+'×'+screen.height,'standalone: '+(navigator.standalone||matchMedia('(display-mode: standalone)').matches)].join('\n'));closePop();}));
+  el.append(mi('Copy info for a bug report',()=>{copyText(['Raven\'s Calculator v'+APP_VERSION,navigator.userAgent,'window '+innerWidth+'×'+innerHeight+' ('+profKey+')','screen '+screen.width+'×'+screen.height,'standalone: '+(navigator.standalone||matchMedia('(display-mode: standalone)').matches)].join('\n'));closePop();}));
 }
 
 /* drag a panel's ⠿ grip onto another panel to swap them */
@@ -144,7 +145,7 @@ try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai|
 function showUpdateBar(){
   if(document.getElementById('updbar'))return;
   const d=document.createElement('div');d.id='updbar';d.setAttribute('role','status');
-  d.innerHTML='<span>A new version of Panel Calc is ready.</span>';
+  d.innerHTML='<span>A new version of Raven\'s Calculator is ready.</span>';
   const go=document.createElement('button');go.textContent='Reload';go.onclick=()=>{wsSave(true);location.reload();};
   const x=document.createElement('button');x.textContent='Later';x.className='later';x.onclick=()=>d.remove();
   d.append(go,x);document.body.append(d);

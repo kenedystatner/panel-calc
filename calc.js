@@ -488,7 +488,7 @@ function exportWorksheet(){
   wsSave(true);const w=WS.list.find(x=>x.id===WS.cur)||{name:'Worksheet'};
   const capP=window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()&&window.Capacitor.Plugins;
   const data=JSON.stringify({app:'panel-calc',version:1,name:w.name,exported:new Date().toISOString(),worksheet:store.get('ws_'+WS.cur,{})},null,1);
-  const fname=(w.name.replace(/[^\w\- ]+/g,'').trim()||'worksheet')+'.panelcalc.json';
+  const fname=(w.name.replace(/[^\w\- ]+/g,'').trim()||'worksheet')+'.ravenscalc.json';
   if(capP&&capP.Filesystem&&capP.Share){ // native app: save to a temp file, open the iOS share sheet
     capP.Filesystem.writeFile({path:fname,data,directory:'CACHE',encoding:'utf8'}).then(r=>capP.Share.share({title:w.name,files:[r.uri]})).catch(()=>copyText(data));return;}
   try{const f=new File([data],fname,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:w.name}).catch(()=>{});return;}}catch(e){}
@@ -498,8 +498,8 @@ $('#importFile').addEventListener('change',e=>{
   const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
   if(f.size>5e6){toast('That file is too large');return;}
   f.text().then(t=>{
-    let d;try{d=JSON.parse(t);}catch(_){toast('That isn\'t a Panel Calc worksheet file');return;}
-    if(!d||d.app!=='panel-calc'||typeof d.worksheet!=='object'){toast('That isn\'t a Panel Calc worksheet file');return;}
+    let d;try{d=JSON.parse(t);}catch(_){toast('That isn\'t a Raven\'s Calculator worksheet file');return;}
+    if(!d||d.app!=='panel-calc'||typeof d.worksheet!=='object'){toast('That isn\'t a Raven\'s Calculator worksheet file');return;}
     wsSave(true);const w={id:'w'+Date.now(),name:String(d.name||'Imported').slice(0,40)+' (imported)'};
     WS.list.push(w);store.set('ws_'+w.id,d.worksheet);store.set('wslist',WS.list);wsLoad(w.id);toast('Imported '+w.name);
   }).catch(()=>toast('Couldn\'t read that file'));

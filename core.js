@@ -1,6 +1,6 @@
 "use strict";
 /* ============================================================
-   Panel Calc — math engine
+   Raven's Calculator — math engine
    values: number | Array (list / matrix) | Cx (complex) | Q (quantity with units) | Rec (labelled result)
    ============================================================ */
 const $=s=>document.querySelector(s);
