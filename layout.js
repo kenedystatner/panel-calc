@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION='0.9.0 · Nov 28 2026';
+const APP_VERSION='0.9.1 · Nov 28 2026';
 /* ============================================================
    Panel layout: per-window-size profiles, panel swapping, init
    ============================================================ */
@@ -87,6 +87,17 @@ function layout(){
 window.addEventListener('resize',layout);
 if(window.ResizeObserver)new ResizeObserver(()=>{const k=profKey;const w=window.innerWidth,h=window.innerHeight;if(app._wh!==w+'x'+h){app._wh=w+'x'+h;layout();}}).observe(document.body);
 
+/* help / privacy pages: a new tab on the web; an in-app sheet in the iPad app (it has no tabs, and works offline) */
+const isNative=()=>!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+function openDoc(path,title){
+  if(!isNative()){window.open(path,'_blank');return;}
+  const o=document.createElement('div');o.className='docsheet';o.setAttribute('role','dialog');o.setAttribute('aria-label',title);
+  o.innerHTML='<div class="dbox"><div class="dhead"><b></b><button type="button">Done</button></div><iframe></iframe></div>';
+  o.querySelector('b').textContent=title;o.querySelector('iframe').src=path;
+  const close=()=>o.remove();o.querySelector('button').onclick=close;o.addEventListener('pointerdown',e=>{if(e.target===o)close();});
+  document.body.append(o);
+}
+
 /* settings → layout section */
 function layoutSettings(el){
   const p=getProf();
@@ -108,7 +119,7 @@ function layoutSettings(el){
   el.append(h5('About'));
   const v=document.createElement('div');v.style.cssText='padding:0 8px 4px;color:var(--dim);font-size:11px';v.textContent='Raven\'s Calculator v'+APP_VERSION;el.append(v);
   const cr=document.createElement('div');cr.style.cssText='padding:0 8px 6px;color:var(--dim);font-size:11px';cr.textContent='Created by Kenedy Statner · Co-creator Raven Perez, who inspired it';el.append(cr);
-  el.append(mi('Help & support',()=>{closePop();window.open('support.html','_blank');}),mi('Privacy policy',()=>{closePop();window.open('privacy.html','_blank');}));
+  el.append(mi('Help & support',()=>{closePop();openDoc('support.html','Help & support');}),mi('Privacy policy',()=>{closePop();openDoc('privacy.html','Privacy policy');}));
   el.append(mi('Copy info for a bug report',()=>{copyText(['Raven\'s Calculator v'+APP_VERSION,navigator.userAgent,'window '+innerWidth+'×'+innerHeight+' ('+profKey+')','screen '+screen.width+'×'+screen.height,'standalone: '+(navigator.standalone||matchMedia('(display-mode: standalone)').matches)].join('\n'));closePop();}));
 }
 

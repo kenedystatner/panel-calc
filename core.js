@@ -169,7 +169,9 @@ function qop(a,b,op){
 function nop(a,b,op){
   switch(op){
     case'+':return a+b;case'-':return a-b;case'*':return a*b;case'/':return a/b;
-    case'^':{const r=Math.pow(a,b);if(Number.isNaN(r)&&a<0&&state.cplx)return cn(CX.pow(new Cx(a,0),new Cx(b,0)));return r;}
+    case'^':{const r=Math.pow(a,b);if(Number.isNaN(r)&&a<0){if(state.cplx)return cn(CX.pow(new Cx(a,0),new Cx(b,0)));
+      // real mode: a negative base to a power p/q with odd q has a real answer, e.g. (−8)^(1/3) = −2, (−8)^(2/3) = 4
+      for(let q=1;q<100;q+=2){const p=Math.round(b*q);if(Math.abs(p/q-b)<1e-12*Math.max(1,Math.abs(b)))return(p%2?-1:1)*Math.pow(-a,b);}}return r;}
   }
 }
 function bin(a,b,op){
@@ -427,7 +429,7 @@ const FN={
   mean:(a)=>{const x=flat(a);if(!x.length)throw Error('Empty list');return bin(x.reduce((p,q)=>bin(p,q,'+'),0),x.length,'/');},
   median:stat(x=>pctl(x,0.5)),pctl:(a)=>pctl(flatn(a[0]),num(a[1])),q1:stat(x=>pctl(x,0.25)),q3:stat(x=>pctl(x,0.75)),
   mode:stat(x=>{const m=new Map();let best=null,bc=0;for(const v of x.sort((p,q)=>p-q)){const c=(m.get(v)||0)+1;m.set(v,c);if(c>bc){bc=c;best=v;}}return best;}),
-  sd:stat(x=>Math.sqrt(variance(x))),psd:stat(x=>Math.sqrt(variance(x,true))),var:stat(x=>variance(x)),pvar:stat(x=>variance(x,true)),
+  sd:stat(x=>Math.sqrt(variance(x))),stdev:stat(x=>Math.sqrt(variance(x))),psd:stat(x=>Math.sqrt(variance(x,true))),var:stat(x=>variance(x)),pvar:stat(x=>variance(x,true)),
   normpdf:(a)=>{const m=a[1]!=null?num(a[1]):0,s=a[2]!=null?num(a[2]):1;return mapv(a[0],x=>Math.exp(-0.5*((num(x)-m)/s)**2)/(s*Math.sqrt(2*Math.PI)));},
   normcdf:(a)=>{const m=a[1]!=null?num(a[1]):0,s=a[2]!=null?num(a[2]):1;return mapv(a[0],x=>Phi((num(x)-m)/s));},
   invnorm:(a)=>mapv(a[0],p=>invnorm(num(p),a[1]!=null?num(a[1]):0,a[2]!=null?num(a[2]):1)),

@@ -80,12 +80,13 @@ function renderHist(appendOnly){
   histEl.scrollTop=histEl.scrollHeight;
 }
 function histItem(h,idx){{
-    const v=des(h.v),d=document.createElement('div');d.className='hitem';
+    const v=h.v==null?NaN:des(h.v),d=document.createElement('div');d.className='hitem';
     const q=document.createElement('div');q.className='q';q.textContent=h.q;q.title='Tap to reuse the expression';q.onclick=()=>{setField(inp);insert(h.q);};
     const row=document.createElement('div');row.className='row';
     const more=document.createElement('button');more.className='more';more.textContent='⋯';more.title='Copy / export';
     const a=document.createElement('div');a.className='a'+(h.a?' v':'');a.draggable=true;a.title='Tap to insert · drag into another app';
-    if(h.a){a.append(h.a+' = ');}a.append(resultNode(v,h.sf));
+    if(h.a){a.append(h.a+' = ');}
+    if(typeof v==='number'&&Number.isNaN(v)&&h.note&&/^Not a real number/.test(h.note)){const n=document.createElement('span');n.textContent='no real answer';a.append(n);}else a.append(resultNode(v,h.sf));
     if(h.sfa){const s=document.createElement('small');s.style.cssText='font-size:10px;color:var(--dim);margin-left:6px';s.textContent=h.sfa+' s.f.';a.append(s);}
     a.onclick=()=>insert(raw(v));
     a.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',plainText(fmt(v,h.sf)));e.dataTransfer.effectAllowed='copy';});
@@ -490,7 +491,7 @@ function exportWorksheet(){
   const data=JSON.stringify({app:'panel-calc',version:1,name:w.name,exported:new Date().toISOString(),worksheet:store.get('ws_'+WS.cur,{})},null,1);
   const fname=(w.name.replace(/[^\w\- ]+/g,'').trim()||'worksheet')+'.ravenscalc.json';
   if(capP&&capP.Filesystem&&capP.Share){ // native app: save to a temp file, open the iOS share sheet
-    capP.Filesystem.writeFile({path:fname,data,directory:'CACHE',encoding:'utf8'}).then(r=>capP.Share.share({title:w.name,files:[r.uri]})).catch(()=>copyText(data));return;}
+    capP.Filesystem.writeFile({path:fname,data,directory:'CACHE',encoding:'utf8'}).then(r=>capP.Share.share({title:w.name,files:[r.uri]})).catch(e=>{if(!/cancel/i.test(String(e&&e.message||e)))copyText(data);});return;}
   try{const f=new File([data],fname,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:w.name}).catch(()=>{});return;}}catch(e){}
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=fname;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);}catch(e){copyText(data);}
 }
